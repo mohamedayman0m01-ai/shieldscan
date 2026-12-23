@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
@@ -248,8 +248,8 @@
       </div>
 
       <section id="tabCode">
-        <div class="grid-2">
-          <div class="card">
+        <div class="grid-2" id="uploadGrid" style="grid-template-columns: 1fr;">
+          <div class="card" id="localFolderCard" style="display:none;">
             <div class="card-head">
               <h3>فحص مجلد محلي</h3>
               <span class="pill">SAST + SCA</span>
@@ -262,12 +262,12 @@
           <div class="card">
             <div class="card-head">
               <h3>رفع مشروع مضغوط (.ZIP)</h3>
-              <span class="pill">حتى 500MB</span>
+              <span class="pill" id="zipLimitPill">حتى 4MB</span>
             </div>
             <input id="zipFile" type="file" accept=".zip" style="display:none;" onchange="onZipSelected()" />
             <div class="dropzone" id="dropzone" onclick="document.getElementById('zipFile').click()">
               <strong id="zipLabel">اضغط هنا أو اسحب ملف الـ ZIP</strong>
-              <span>الحد الأقصى 500MB — حماية ضد Zip Slip و Zip Bomb</span>
+              <span id="zipLimitNote">الحد الأقصى 4MB — حماية ضد Zip Slip و Zip Bomb</span>
             </div>
             <button class="btn" onclick="scanZip()">رفع وفحص المشروع</button>
           </div>
@@ -376,6 +376,16 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/dockerfile/dockerfile.min.js"></script>
 
   <script>
+    const isLocalEnv = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    const MAX_ZIP_MB = isLocalEnv ? 500 : 4;
+
+    if (isLocalEnv) {
+      document.getElementById("localFolderCard").style.display = "block";
+      document.getElementById("uploadGrid").style.gridTemplateColumns = "";
+      document.getElementById("zipLimitPill").textContent = "حتى 500MB";
+      document.getElementById("zipLimitNote").textContent = "الحد الأقصى 500MB — حماية ضد Zip Slip و Zip Bomb";
+    }
+
     let lastReport = null;
     let currentFilter = "ALL";
 
@@ -708,10 +718,21 @@
     async function scanZip() {
       const input = document.getElementById("zipFile");
       if (!input.files.length) return alert("اختر ملف ZIP أولاً.");
+      const file = input.files[0];
+      if (file.size > MAX_ZIP_MB * 1024 * 1024) {
+        return alert(`حجم الملف (${(file.size / (1024 * 1024)).toFixed(1)}MB) أكبر من الحد المسموح (${MAX_ZIP_MB}MB).`);
+      }
       const form = new FormData();
-      form.append("file", input.files[0]);
+      form.append("file", file);
       const res = await fetch("/api/scan-zip", { method: "POST", body: form });
-      if (!res.ok) return alert("تعذر فحص الملف.");
+      if (!res.ok) {
+        let msg = "تعذر فحص الملف.";
+        try {
+          const err = await res.json();
+          if (err.detail) msg = err.detail;
+        } catch {}
+        return alert(msg);
+      }
       renderReport(await res.json());
     }
 
