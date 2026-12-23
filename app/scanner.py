@@ -1,0 +1,323 @@
+﻿import os
+import re
+import json
+import httpx
+
+RULES = [
+    # --- Secrets (All files) ---
+    {
+        "id": "SECRET-001",
+        "title": "Hardcoded API Key or Password",
+        "severity": "HIGH",
+        "types": None,
+        "pattern": r'(?i)(api_key|secret_key|password|token|private_key)\s*[:=]\s*["\'][^"\']{6,}["\']',
+        "fix": "Move the secret to an Environment Variable (.env) and rotate the exposed key."
+    },
+    {
+        "id": "SECRET-002",
+        "title": "Exposed AWS Access Key",
+        "severity": "HIGH",
+        "types": None,
+        "pattern": r'\bAKIA[0-9A-Z]{16}\b',
+        "fix": "Revoke this AWS key immediately in IAM and use IAM Roles or environment variables."
+    },
+    {
+        "id": "SECRET-003",
+        "title": "Exposed Private Key Material",
+        "severity": "HIGH",
+        "types": None,
+        "pattern": r'-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----',
+        "fix": "Remove private keys from source control immediately and regenerate new key pairs."
+    },
+    {
+        "id": "SECRET-004",
+        "title": "Exposed Provider API Token (GitHub / Groq / Stripe)",
+        "severity": "HIGH",
+        "types": None,
+        "pattern": r'\b(ghp_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{16,})\b',
+        "fix": "Revoke the exposed token immediately and store secrets in a vault or env vars."
+    },
+
+    # --- Python ---
+    {
+        "id": "PY-001",
+        "title": "Dangerous eval() or exec() Usage",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'\b(eval|exec)\s*\(',
+        "fix": "Avoid eval/exec on untrusted input; use json.loads or ast.literal_eval."
+    },
+    {
+        "id": "PY-002",
+        "title": "Command Injection Risk (shell=True)",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'subprocess\.[a-zA-Z_]+\([^)]*shell\s*=\s*True',
+        "fix": "Pass command arguments as a list with shell=False."
+    },
+    {
+        "id": "PY-003",
+        "title": "Insecure Deserialization (pickle / yaml.load)",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'\b(pickle\.loads?|yaml\.load\s*\([^)]*(?!SafeLoader))',
+        "fix": "Use json or yaml.safe_load() instead of pickle or unsafe yaml.load."
+    },
+    {
+        "id": "TLS-001",
+        "title": "SSL/TLS Verification Disabled (verify=False)",
+        "severity": "MEDIUM",
+        "types": {".py"},
+        "pattern": r'verify\s*=\s*False',
+        "fix": "Keep SSL certificate verification enabled (verify=True) to prevent MITM attacks."
+    },
+
+    # --- JavaScript / TypeScript / React ---
+    {
+        "id": "JS-001",
+        "title": "DOM XSS Risk (innerHTML / document.write)",
+        "severity": "MEDIUM",
+        "types": {".js", ".ts", ".jsx", ".tsx"},
+        "pattern": r'(\.innerHTML\s*=|document\.write\s*\()',
+        "fix": "Use textContent instead of innerHTML, or sanitize HTML with DOMPurify."
+    },
+    {
+        "id": "JS-002",
+        "title": "React XSS Risk (dangerouslySetInnerHTML)",
+        "severity": "HIGH",
+        "types": {".js", ".ts", ".jsx", ".tsx"},
+        "pattern": r'dangerouslySetInnerHTML',
+        "fix": "Avoid dangerouslySetInnerHTML or strictly sanitize input with DOMPurify."
+    },
+    {
+        "id": "JS-003",
+        "title": "Dynamic Code Execution (eval / new Function)",
+        "severity": "HIGH",
+        "types": {".js", ".ts", ".jsx", ".tsx"},
+        "pattern": r'(\beval\s*\(|new\s+Function\s*\()',
+        "fix": "Avoid eval() and new Function(); use safe JSON parsing or structured logic."
+    },
+    {
+        "id": "JS-004",
+        "title": "TLS Certificate Validation Disabled in Node.js",
+        "severity": "HIGH",
+        "types": {".js", ".ts"},
+        "pattern": r'(NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["\']?0|rejectUnauthorized\s*:\s*false)',
+        "fix": "Never disable TLS validation in production; configure trusted CA certificates instead."
+    },
+
+    # --- PHP ---
+    {
+        "id": "PHP-001",
+        "title": "PHP Command Injection Risk",
+        "severity": "HIGH",
+        "types": {".php"},
+        "pattern": r'\b(shell_exec|system|passthru|exec|popen)\s*\([^)]*\$_(GET|POST|REQUEST|COOKIE)',
+        "fix": "Never pass user input directly to shell commands; use escapeshellarg() or native PHP APIs."
+    },
+    {
+        "id": "PHP-002",
+        "title": "PHP SQL Injection Risk (Unsanitized Superglobal)",
+        "severity": "HIGH",
+        "types": {".php"},
+        "pattern": r'(mysqli_query|->query)\s*\([^)]*\$_(GET|POST|REQUEST)',
+        "fix": "Use PDO or MySQLi prepared statements with bound parameters."
+    },
+    {
+        "id": "PHP-003",
+        "title": "PHP File Inclusion Risk (LFI/RFI)",
+        "severity": "HIGH",
+        "types": {".php"},
+        "pattern": r'\b(include|include_once|require|require_once)\s*\(?[^;]*\$_(GET|POST|REQUEST)',
+        "fix": "Use a strict allowlist of permitted files instead of including user-controlled paths."
+    },
+    {
+        "id": "PHP-004",
+        "title": "Unsafe PHP Deserialization (unserialize)",
+        "severity": "HIGH",
+        "types": {".php"},
+        "pattern": r'\bunserialize\s*\(',
+        "fix": "Use json_decode() instead of unserialize(), or set ['allowed_classes' => false]."
+    },
+
+    # --- Dockerfile ---
+    {
+        "id": "DOCKER-001",
+        "title": "Container Explicitly Configured as Root",
+        "severity": "HIGH",
+        "types": {"dockerfile"},
+        "pattern": r'(?i)^\s*USER\s+root\b',
+        "fix": "Create and switch to a non-root user (e.g., USER appuser) in your Dockerfile."
+    },
+    {
+        "id": "DOCKER-002",
+        "title": "Unpinned Docker Base Image (:latest)",
+        "severity": "MEDIUM",
+        "types": {"dockerfile"},
+        "pattern": r'(?i)^\s*FROM\s+\S+:latest\b',
+        "fix": "Pin base images to a specific version tag or SHA256 digest for reproducible, secure builds."
+    },
+    {
+        "id": "DOCKER-003",
+        "title": "Hardcoded Secret in Docker ENV/ARG",
+        "severity": "HIGH",
+        "types": {"dockerfile"},
+        "pattern": r'(?i)^\s*(ENV|ARG)\s+\S*(PASSWORD|SECRET|TOKEN|API_KEY)\S*\s*=\s*\S+',
+        "fix": "Pass secrets at runtime via Docker secrets or environment managers, not baked into images."
+    },
+    {
+        "id": "DOCKER-004",
+        "title": "Remote Script Piped to Shell (curl/wget | sh)",
+        "severity": "MEDIUM",
+        "types": {"dockerfile"},
+        "pattern": r'(curl|wget)[^|\n]+\|\s*(ba)?sh\b',
+        "fix": "Download scripts, verify their checksum/signature, and then execute them."
+    },
+
+    # --- General SQL & Config ---
+    {
+        "id": "SQLI-001",
+        "title": "Possible SQL Injection (String Formatting in Query)",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".php"},
+        "pattern": r'(?i)(SELECT|INSERT|UPDATE|DELETE)\s+.+?(%s|\{\}|\+\s*[a-zA-Z_])',
+        "fix": "Use parameterized queries (prepared statements) instead of string concatenation."
+    },
+    {
+        "id": "CONFIG-001",
+        "title": "Debug Mode Enabled",
+        "severity": "MEDIUM",
+        "types": {".py", ".env", ".json", ".yml", ".yaml"},
+        "pattern": r'(?i)debug\s*[:=]\s*True',
+        "fix": "Disable debug=True before deploying to production."
+    }
+]
+
+IGNORED_DIRS = {"venv", ".git", "__pycache__", "node_modules", "vendor", "dist", "build"}
+ALLOWED_TYPES = {".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".env", ".json", ".yml", ".yaml", "dockerfile"}
+
+
+def get_file_type(filename: str) -> str:
+    lower = filename.lower()
+    if lower == "dockerfile" or lower.endswith(".dockerfile"):
+        return "dockerfile"
+    _, ext = os.path.splitext(lower)
+    return ext
+
+
+def scan_file(file_path, base_dir=""):
+    findings = []
+    rel_path = os.path.relpath(file_path, base_dir) if base_dir else file_path
+    ftype = get_file_type(os.path.basename(file_path))
+
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line_num, line in enumerate(f, start=1):
+                for rule in RULES:
+                    if rule["types"] is not None and ftype not in rule["types"]:
+                        continue
+                    if re.search(rule["pattern"], line):
+                        findings.append({
+                            "category": "DOCKER" if ftype == "dockerfile" else "SAST",
+                            "file": rel_path,
+                            "line": line_num,
+                            "rule_id": rule["id"],
+                            "title": rule["title"],
+                            "severity": rule["severity"],
+                            "snippet": line.strip()[:95],
+                            "fix": rule["fix"]
+                        })
+    except OSError:
+        pass
+    return findings
+
+
+def scan_dependencies(target_dir):
+    queries = []
+    meta = []
+
+    for root, dirs, files in os.walk(target_dir):
+        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
+        for filename in files:
+            full_path = os.path.join(root, filename)
+            rel_path = os.path.relpath(full_path, target_dir)
+
+            if filename == "requirements.txt":
+                try:
+                    with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                        for line_num, line in enumerate(f, start=1):
+                            m = re.match(r'^([a-zA-Z0-9_\-]+)==([0-9a-zA-Z\.\-]+)', line.strip())
+                            if m:
+                                pkg, ver = m.group(1), m.group(2)
+                                queries.append({"package": {"name": pkg, "ecosystem": "PyPI"}, "version": ver})
+                                meta.append((rel_path, line_num, pkg, ver))
+                except OSError:
+                    pass
+
+            elif filename == "package.json":
+                try:
+                    with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                        data = json.load(f)
+                        deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+                        for pkg, ver in deps.items():
+                            clean_ver = ver.lstrip("^~")
+                            if re.match(r'^\d+\.\d+', clean_ver):
+                                queries.append({"package": {"name": pkg, "ecosystem": "npm"}, "version": clean_ver})
+                                meta.append((rel_path, 1, pkg, clean_ver))
+                except (OSError, json.JSONDecodeError):
+                    pass
+
+    if not queries:
+        return []
+
+    findings = []
+    try:
+        resp = httpx.post("https://api.osv.dev/v1/querybatch", json={"queries": queries}, timeout=10.0)
+        if resp.status_code == 200:
+            results = resp.json().get("results", [])
+            for idx, res in enumerate(results):
+                vulns = res.get("vulns", [])
+                if vulns:
+                    rel_path, line_num, pkg, ver = meta[idx]
+                    vuln_ids = [v.get("id") for v in vulns[:5]]
+                    findings.append({
+                        "category": "SCA (CVE)",
+                        "file": rel_path,
+                        "line": line_num,
+                        "rule_id": vuln_ids[0],
+                        "title": f"Vulnerable Dependency: {pkg}=={ver} ({len(vulns)} known CVEs)",
+                        "severity": "HIGH",
+                        "snippet": f"{pkg}=={ver} -> {', '.join(vuln_ids)}",
+                        "fix": f"Upgrade {pkg} to the latest patched version. Details: https://osv.dev/vulnerability/{vuln_ids[0]}"
+                    })
+    except Exception:
+        pass
+
+    return findings
+
+
+def calculate_score(findings):
+    score = 100
+    for f in findings:
+        score -= 15 if f["severity"] == "HIGH" else 7
+    return max(0, score)
+
+
+def scan_directory(target_dir):
+    all_findings = []
+    for root, dirs, files in os.walk(target_dir):
+        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
+        for filename in files:
+            ftype = get_file_type(filename)
+            if ftype in ALLOWED_TYPES:
+                full_path = os.path.join(root, filename)
+                all_findings.extend(scan_file(full_path, base_dir=target_dir))
+
+    all_findings.extend(scan_dependencies(target_dir))
+
+    return {
+        "target": os.path.basename(os.path.abspath(target_dir)),
+        "security_score": calculate_score(all_findings),
+        "total_issues": len(all_findings),
+        "findings": all_findings
+    }

@@ -1,0 +1,762 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShieldScan — AppSec Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #070b14;
+      --sidebar: #0b1120;
+      --card: #111827;
+      --card-2: #0d1424;
+      --border: rgba(148, 163, 184, 0.15);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-text: #022c22;
+      --gold: #e5b84b;
+      --gold-soft: rgba(229, 184, 75, 0.14);
+      --input-bg: #070c18;
+      --code-bg: #030712;
+      --code-text: #fda4af;
+      --ai-bg: #131936;
+      --ai-border: rgba(99, 102, 241, 0.45);
+      --ai-text: #e0e7ff;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6fa;
+      --sidebar: #ffffff;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-text: #ffffff;
+      --gold: #b45309;
+      --gold-soft: #fef3c7;
+      --input-bg: #f8fafc;
+      --code-bg: #0f172a;
+      --code-text: #fda4af;
+      --ai-bg: #eef2ff;
+      --ai-border: #c7d2fe;
+      --ai-text: #1e1b4b;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Cairo', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 100vh; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static !important; height: auto !important; border-left: none !important; border-bottom: 1px solid var(--border); }
+    }
+
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; background: var(--sidebar);
+      border-left: 1px solid var(--border); padding: 22px 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 6px 6px 18px; border-bottom: 1px solid var(--border); }
+    .brand-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--gold)); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .brand h1 { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.1; }
+    .brand small { color: var(--gold); font-size: 12px; font-weight: 700; }
+
+    .nav { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 14px;
+      border: 1px solid transparent; border-radius: 10px; background: transparent;
+      color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 700;
+      cursor: pointer; text-align: right; transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: var(--card-2); color: var(--text); }
+    .nav-item.active { background: rgba(16, 185, 129, 0.12); color: var(--accent); border-color: rgba(16, 185, 129, 0.3); }
+
+    .sidebar-footer { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .theme-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card-2); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .theme-btn { border: none; background: transparent; color: var(--muted); padding: 7px 6px; border-radius: 7px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .theme-btn.active { background: var(--accent); color: var(--accent-text); }
+    .status-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 0 4px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+
+    .main { padding: 28px 32px 60px; min-width: 0; max-width: 1120px; width: 100%; margin: 0 auto; }
+    @media (max-width: 640px) { .main { padding: 18px 16px 40px; } }
+    .page-header { margin-bottom: 22px; }
+    .page-header h2 { margin: 0; font-size: 22px; font-weight: 800; }
+    .page-header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow); min-width: 0; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .card-head h3 { margin: 0; font-size: 15px; font-weight: 800; }
+    .pill { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); }
+
+    input[type="text"], select {
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; font-family: 'JetBrains Mono', monospace;
+      font-size: 13px; outline: none;
+    }
+    input[type="text"] { width: 100%; direction: ltr; text-align: left; }
+    select { font-family: 'Cairo', sans-serif; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+
+    .editor-shell {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      direction: ltr;
+      text-align: left;
+    }
+    .CodeMirror {
+      height: 220px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .vuln-line-high { background: rgba(239, 68, 68, 0.25) !important; }
+    .vuln-line-med { background: rgba(245, 158, 11, 0.24) !important; }
+
+    .dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; min-height: 92px; border: 1.5px dashed var(--border); background: var(--input-bg);
+      border-radius: 10px; padding: 16px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(16, 185, 129, 0.06); }
+    .dropzone strong { font-size: 13.5px; color: var(--text); }
+    .dropzone span { font-size: 12px; color: var(--muted); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: var(--accent-text); border: none; border-radius: 10px;
+      padding: 10px 18px; font-family: inherit; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; margin-top: 14px; transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-outline { background: var(--card-2); color: var(--text); border: 1px solid var(--border); margin-top: 0; }
+    .btn-outline:hover { border-color: var(--accent); background: var(--card-2); }
+    .btn-ai { background: #4f46e5; color: #ffffff; padding: 7px 14px; font-size: 12.5px; margin-top: 10px; }
+    .btn-ai:hover { background: #4338ca; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; margin-top: 0; }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .btn-danger:hover { background: #ef4444; color: #ffffff; }
+
+    .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .ex-chip { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer; }
+    .ex-chip:hover { color: var(--accent); border-color: var(--accent); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 720px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+    .kpi b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+    .kpi span { font-size: 12px; color: var(--muted); }
+
+    .tls-banner { display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: var(--accent); border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px; font-weight: 700; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-pill { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .filter-pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+    .finding { background: var(--card-2); border: 1px solid var(--border); border-right: 4px solid #ef4444; border-radius: 12px; padding: 16px; margin-bottom: 12px; min-width: 0; }
+    .finding.MEDIUM { border-right-color: #f59e0b; }
+    .finding-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; }
+    .badge.HIGH { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+    .badge.MEDIUM { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .badge.CAT { background: rgba(79, 70, 229, 0.14); color: #6366f1; }
+    .finding-loc { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); direction: ltr; }
+    .code-box { background: var(--code-bg); color: var(--code-text); padding: 10px 12px; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; direction: ltr; text-align: left; overflow-x: auto; margin: 10px 0; }
+    .fix-line { font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .ai-box { display: none; margin-top: 12px; background: var(--ai-bg); border: 1px solid var(--ai-border); color: var(--ai-text); border-radius: 10px; padding: 14px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.75; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    th { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+
+    @media print {
+      .sidebar, #tabCode, #tabDomain, #tabHistory, .toolbar, .btn, .btn-ai { display: none !important; }
+      .layout { display: block; }
+      .main { max-width: 100%; padding: 0; }
+      body { background: #fff; color: #000; }
+      .card, .finding, .kpi { box-shadow: none !important; border: 1px solid #cbd5e1 !important; background: #fff !important; color: #0f172a !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#022c22" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <h1>ShieldScan</h1>
+            <small>AppSec Suite v0.7</small>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button id="navCode" class="nav-item active" onclick="switchTab('code')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            فحص الكود والمشاريع
+          </button>
+          <button id="navDomain" class="nav-item" onclick="switchTab('domain')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            فحص أمان الدومين
+          </button>
+          <button id="navHistory" class="nav-item" onclick="switchTab('history')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            سجل الفحوصات
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="theme-switch">
+          <button id="btnDark" class="theme-btn active" onclick="setTheme('dark')">داكن فخم</button>
+          <button id="btnLight" class="theme-btn" onclick="setTheme('light')">فاتح نظيف</button>
+        </div>
+        <div class="status-line">
+          <span class="status-dot"></span>
+          <span>المحرك جاهز • 21 قاعدة + AI</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h2 id="pageTitle">فحص الكود والمشاريع</h2>
+        <p id="pageSub">تحليل ساكن للكود (Python, JS, PHP, Docker)، كشف الأسرار، وفحص ثغرات المكتبات (CVE).</p>
+      </div>
+
+      <section id="tabCode">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>فحص مجلد محلي</h3>
+              <span class="pill">SAST + SCA</span>
+            </div>
+            <input type="text" id="folderPath" value="test_samples" placeholder="test_samples" />
+            <div class="note">يفحص الكود المصدري + requirements.txt و package.json و Dockerfile.</div>
+            <button class="btn" onclick="scanFolder()">بدء الفحص</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>رفع مشروع مضغوط (.ZIP)</h3>
+              <span class="pill">حتى 500MB</span>
+            </div>
+            <input id="zipFile" type="file" accept=".zip" style="display:none;" onchange="onZipSelected()" />
+            <div class="dropzone" id="dropzone" onclick="document.getElementById('zipFile').click()">
+              <strong id="zipLabel">اضغط هنا أو اسحب ملف الـ ZIP</strong>
+              <span>الحد الأقصى 500MB — حماية ضد Zip Slip و Zip Bomb</span>
+            </div>
+            <button class="btn" onclick="scanZip()">رفع وفحص المشروع</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>محرر الفحص الفوري (Interactive Playground)</h3>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <select id="langSelect" onchange="onLangChange()">
+                <option value="python">Python (.py)</option>
+                <option value="javascript">JavaScript (.js)</option>
+                <option value="php">PHP (.php)</option>
+                <option value="dockerfile">Dockerfile</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="loadSampleCode()">مثال به ثغرات</button>
+            </div>
+          </div>
+          <div class="editor-shell">
+            <textarea id="codeEditor"></textarea>
+          </div>
+          <div class="note">السطور اللي فيها ثغرات هتتظلل بالأحمر أو الأصفر جوه المحرر فوراً بعد الفحص.</div>
+          <button class="btn" onclick="scanCode()">تحليل الكود وتظليل الثغرات</button>
+        </div>
+      </section>
+
+      <section id="tabDomain" style="display:none;">
+        <div class="card">
+          <div class="card-head">
+            <h3>فحص إعدادات الدومين (Passive Audit)</h3>
+            <span class="pill">TLS + Headers</span>
+          </div>
+          <input type="text" id="domainInput" placeholder="https://example.com" />
+          <div class="examples">
+            <button class="ex-chip" onclick="setDomain('example.com')">example.com</button>
+            <button class="ex-chip" onclick="setDomain('github.com')">github.com</button>
+          </div>
+          <div class="note">فحص سلبي آمن لشهادة الـ TLS والـ Security Headers مع حماية ضد SSRF.</div>
+          <button id="domainBtn" class="btn" onclick="scanDomain()">فحص الدومين</button>
+        </div>
+      </section>
+
+      <section id="tabHistory" style="display:none;">
+        <div class="card">
+          <div class="card-head">
+            <h3>سجل الفحوصات المحفوظة</h3>
+            <span class="pill">SQLite DB</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>النوع</th>
+                  <th>الهدف</th>
+                  <th>الدرجة</th>
+                  <th>الملاحظات</th>
+                  <th>التوقيت</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="results" style="display:none;" class="card">
+        <div class="card-head">
+          <h3 id="reportTarget">تقرير الفحص</h3>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline btn-sm" onclick="downloadJSON()">تصدير JSON</button>
+            <button class="btn btn-outline btn-sm" onclick="window.print()">طباعة PDF</button>
+          </div>
+        </div>
+
+        <div id="tlsBanner" class="tls-banner"></div>
+
+        <div class="kpi-row">
+          <div class="kpi"><b id="scoreVal">100</b><span>درجة الأمان / 100</span></div>
+          <div class="kpi"><b id="totalCount">0</b><span>إجمالي الملاحظات</span></div>
+          <div class="kpi"><b id="highCount" style="color:#ef4444;">0</b><span>خطورة عالية</span></div>
+          <div class="kpi"><b id="medCount" style="color:#f59e0b;">0</b><span>خطورة متوسطة</span></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filters">
+            <button class="filter-pill active" onclick="setFilter('ALL', this)">الكل</button>
+            <button class="filter-pill" onclick="setFilter('HIGH', this)">HIGH فقط</button>
+            <button class="filter-pill" onclick="setFilter('MEDIUM', this)">MEDIUM فقط</button>
+            <button class="filter-pill" onclick="setFilter('SCA (CVE)', this)">ثغرات المكتبات</button>
+          </div>
+        </div>
+
+        <div id="findingsList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/php/php.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/dockerfile/dockerfile.min.js"></script>
+
+  <script>
+    let lastReport = null;
+    let currentFilter = "ALL";
+
+    const LANG_CONFIG = {
+      python: {
+        mode: "python",
+        filename: "playground.py",
+        sample: 'API_KEY = "dummy_secret_123456"\nDEBUG = True\n\ndef calc(user_input):\n    return eval(user_input)\n'
+      },
+      javascript: {
+        mode: "javascript",
+        filename: "playground.js",
+        sample: 'const token = "ghp_1234567890abcdefghijklmno";\ndocument.getElementById("out").innerHTML = userInput;\neval(userInput);\n'
+      },
+      php: {
+        mode: "application/x-httpd-php",
+        filename: "playground.php",
+        sample: '<?php\n$page = $_GET["page"];\ninclude($page);\n$res = mysqli_query($conn, "SELECT * FROM users WHERE id=" . $_GET["id"]);\n?>\n'
+      },
+      dockerfile: {
+        mode: "dockerfile",
+        filename: "Dockerfile",
+        sample: 'FROM python:latest\nENV DB_PASSWORD=hardcoded_pass\nUSER root\nRUN curl https://example.com/install.sh | bash\n'
+      }
+    };
+
+    const editor = CodeMirror.fromTextArea(document.getElementById("codeEditor"), {
+      lineNumbers: true,
+      mode: "python",
+      theme: "material-darker",
+      tabSize: 4
+    });
+    editor.setValue(LANG_CONFIG.python.sample);
+
+    function clearEditorHighlights() {
+      for (let i = 0; i < editor.lineCount(); i++) {
+        editor.removeLineClass(i, "background", "vuln-line-high");
+        editor.removeLineClass(i, "background", "vuln-line-med");
+      }
+    }
+
+    function highlightFindingsInEditor(findings) {
+      clearEditorHighlights();
+      findings.forEach(f => {
+        if (f.line && f.line >= 1 && f.line <= editor.lineCount()) {
+          const cls = f.severity === "HIGH" ? "vuln-line-high" : "vuln-line-med";
+          editor.addLineClass(f.line - 1, "background", cls);
+        }
+      });
+    }
+
+    function onLangChange() {
+      const lang = document.getElementById("langSelect").value;
+      editor.setOption("mode", LANG_CONFIG[lang].mode);
+      clearEditorHighlights();
+    }
+
+    function loadSampleCode() {
+      const lang = document.getElementById("langSelect").value;
+      editor.setValue(LANG_CONFIG[lang].sample);
+      clearEditorHighlights();
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("shieldscan_theme", theme);
+      document.getElementById("btnDark").classList.toggle("active", theme === "dark");
+      document.getElementById("btnLight").classList.toggle("active", theme === "light");
+      editor.setOption("theme", theme === "dark" ? "material-darker" : "default");
+    }
+    setTheme(localStorage.getItem("shieldscan_theme") || "dark");
+
+    function setDomain(val) { document.getElementById("domainInput").value = val; }
+
+    const dz = document.getElementById("dropzone");
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        document.getElementById("zipFile").files = e.dataTransfer.files;
+        onZipSelected();
+      }
+    });
+
+    function onZipSelected() {
+      const f = document.getElementById("zipFile").files[0];
+      if (f) document.getElementById("zipLabel").textContent = "تم اختيار: " + f.name;
+    }
+
+    function switchTab(tab) {
+      const titles = {
+        code: ["فحص الكود والمشاريع", "تحليل ساكن للكود (Python, JS, PHP, Docker)، كشف الأسرار، وفحص ثغرات المكتبات (CVE)."],
+        domain: ["فحص أمان الدومين", "مراجعة سلبية لشهادة الـ TLS والـ Security Headers للمواقع المملوكة لك."],
+        history: ["سجل الفحوصات", "استعراض التقارير السابقة المحفوظة في قاعدة بيانات SQLite."]
+      };
+      document.getElementById("pageTitle").textContent = titles[tab][0];
+      document.getElementById("pageSub").textContent = titles[tab][1];
+      document.getElementById("tabCode").style.display = tab === "code" ? "block" : "none";
+      document.getElementById("tabDomain").style.display = tab === "domain" ? "block" : "none";
+      document.getElementById("tabHistory").style.display = tab === "history" ? "block" : "none";
+      document.getElementById("navCode").classList.toggle("active", tab === "code");
+      document.getElementById("navDomain").classList.toggle("active", tab === "domain");
+      document.getElementById("navHistory").classList.toggle("active", tab === "history");
+      if (tab === "code") setTimeout(() => editor.refresh(), 50);
+      if (tab === "history") loadHistory();
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (lastReport) renderFindingsList(lastReport.findings || []);
+    }
+
+    function renderReport(data) {
+      lastReport = data;
+      currentFilter = "ALL";
+      document.querySelectorAll(".filter-pill").forEach((b, i) => b.classList.toggle("active", i === 0));
+      document.getElementById("results").style.display = "block";
+      document.getElementById("reportTarget").textContent = "تقرير الفحص: " + (data.target || "");
+
+      const tlsBanner = document.getElementById("tlsBanner");
+      if (data.tls_info) {
+        tlsBanner.style.display = "block";
+        tlsBanner.textContent = data.tls_info.valid
+          ? `شهادة TLS صالحة — الإصدار: ${data.tls_info.tls_version} | متبقي على الانتهاء: ${data.tls_info.days_left} يوم`
+          : `تنبيه TLS: ${data.tls_info.error}`;
+      } else {
+        tlsBanner.style.display = "none";
+      }
+
+      const score = data.security_score ?? 100;
+      const scoreEl = document.getElementById("scoreVal");
+      scoreEl.textContent = score;
+      scoreEl.style.color = score >= 80 ? "#10b981" : score >= 50 ? "#f59e0b" : "#ef4444";
+
+      const findings = data.findings || [];
+      document.getElementById("totalCount").textContent = findings.length;
+      document.getElementById("highCount").textContent = findings.filter(f => f.severity === "HIGH").length;
+      document.getElementById("medCount").textContent = findings.filter(f => f.severity === "MEDIUM").length;
+
+      renderFindingsList(findings);
+      document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderFindingsList(allFindings) {
+      const list = document.getElementById("findingsList");
+      list.innerHTML = "";
+      const filtered = allFindings.filter(f => {
+        if (currentFilter === "ALL") return true;
+        if (currentFilter === "HIGH" || currentFilter === "MEDIUM") return f.severity === currentFilter;
+        return f.category === currentFilter;
+      });
+
+      if (filtered.length === 0) {
+        const p = document.createElement("p");
+        p.style.color = "var(--accent)";
+        p.style.textAlign = "center";
+        p.style.padding = "18px 0";
+        p.textContent = "لا توجد ملاحظات في هذا التصنيف.";
+        list.appendChild(p);
+        return;
+      }
+
+      filtered.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "finding " + item.severity;
+
+        const head = document.createElement("div");
+        head.className = "finding-head";
+
+        const sev = document.createElement("span");
+        sev.className = "badge " + item.severity;
+        sev.textContent = item.severity;
+
+        const cat = document.createElement("span");
+        cat.className = "badge CAT";
+        cat.textContent = item.category || "SAST";
+
+        const title = document.createElement("strong");
+        title.textContent = `${item.rule_id} — ${item.title}`;
+
+        const loc = document.createElement("span");
+        loc.className = "finding-loc";
+        loc.textContent = item.line ? `${item.file}:${item.line}` : item.file;
+
+        head.appendChild(sev);
+        head.appendChild(cat);
+        head.appendChild(title);
+        head.appendChild(loc);
+
+        const code = document.createElement("div");
+        code.className = "code-box";
+        code.textContent = item.snippet;
+
+        const fix = document.createElement("div");
+        fix.className = "fix-line";
+        fix.textContent = "التوصية: " + item.fix;
+
+        const aiBtn = document.createElement("button");
+        aiBtn.className = "btn btn-ai";
+        aiBtn.textContent = "توليد كود الإصلاح بالذكاء الاصطناعي";
+
+        const aiBox = document.createElement("div");
+        aiBox.className = "ai-box";
+
+        aiBtn.onclick = async () => {
+          aiBtn.disabled = true;
+          aiBtn.textContent = "جاري التحليل وتوليد الحل...";
+          try {
+            const res = await fetch("/api/ai-fix", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                rule_id: item.rule_id,
+                title: item.title,
+                file: item.file,
+                snippet: item.snippet
+              })
+            });
+            const out = await res.json();
+            aiBox.style.display = "block";
+            aiBox.textContent = res.ok ? out.ai_fix : ("خطأ: " + (out.detail || "تعذر الاتصال بالـ AI"));
+          } catch {
+            aiBox.style.display = "block";
+            aiBox.textContent = "تعذر الاتصال بالسيرفر.";
+          } finally {
+            aiBtn.disabled = false;
+            aiBtn.textContent = "توليد كود الإصلاح بالذكاء الاصطناعي";
+          }
+        };
+
+        card.appendChild(head);
+        card.appendChild(code);
+        card.appendChild(fix);
+        card.appendChild(aiBtn);
+        card.appendChild(aiBox);
+        list.appendChild(card);
+      });
+    }
+
+    async function loadHistory() {
+      const res = await fetch("/api/history");
+      const data = await res.json();
+      const tbody = document.getElementById("historyBody");
+      tbody.innerHTML = "";
+      const scans = data.scans || [];
+      if (scans.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.style.color = "var(--muted)";
+        td.style.textAlign = "center";
+        td.textContent = "لا توجد فحوصات محفوظة بعد.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      scans.forEach(s => {
+        const tr = document.createElement("tr");
+        const tdType = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "badge CAT";
+        badge.textContent = s.scan_type;
+        tdType.appendChild(badge);
+
+        const tdTarget = document.createElement("td");
+        tdTarget.style.fontFamily = "'JetBrains Mono', monospace";
+        tdTarget.style.fontSize = "13px";
+        tdTarget.textContent = s.target;
+
+        const tdScore = document.createElement("td");
+        tdScore.style.fontWeight = "800";
+        tdScore.style.color = s.security_score >= 80 ? "#10b981" : s.security_score >= 50 ? "#f59e0b" : "#ef4444";
+        tdScore.textContent = s.security_score + " / 100";
+
+        const tdIssues = document.createElement("td");
+        tdIssues.textContent = s.total_issues;
+
+        const tdDate = document.createElement("td");
+        tdDate.style.color = "var(--muted)";
+        tdDate.style.fontSize = "12.5px";
+        tdDate.textContent = s.created_at;
+
+        const tdAct = document.createElement("td");
+        const viewBtn = document.createElement("button");
+        viewBtn.className = "btn btn-sm";
+        viewBtn.style.marginLeft = "6px";
+        viewBtn.textContent = "عرض";
+        viewBtn.onclick = async () => {
+          const r = await fetch(`/api/history/${s.id}`);
+          if (r.ok) renderReport(await r.json());
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-sm btn-danger";
+        delBtn.textContent = "حذف";
+        delBtn.onclick = async () => {
+          const r = await fetch(`/api/history/${s.id}`, { method: "DELETE" });
+          if (r.ok) loadHistory();
+        };
+
+        tdAct.appendChild(viewBtn);
+        tdAct.appendChild(delBtn);
+
+        tr.appendChild(tdType);
+        tr.appendChild(tdTarget);
+        tr.appendChild(tdScore);
+        tr.appendChild(tdIssues);
+        tr.appendChild(tdDate);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function scanFolder() {
+      const path = document.getElementById("folderPath").value.trim();
+      const res = await fetch("/api/scan-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path })
+      });
+      if (!res.ok) return alert("الفولدر غير موجود.");
+      renderReport(await res.json());
+    }
+
+    async function scanZip() {
+      const input = document.getElementById("zipFile");
+      if (!input.files.length) return alert("اختر ملف ZIP أولاً.");
+      const form = new FormData();
+      form.append("file", input.files[0]);
+      const res = await fetch("/api/scan-zip", { method: "POST", body: form });
+      if (!res.ok) return alert("تعذر فحص الملف.");
+      renderReport(await res.json());
+    }
+
+    async function scanCode() {
+      const lang = document.getElementById("langSelect").value;
+      const code = editor.getValue();
+      const res = await fetch("/api/scan-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: LANG_CONFIG[lang].filename, code })
+      });
+      const data = await res.json();
+      highlightFindingsInEditor(data.findings || []);
+      renderReport(data);
+    }
+
+    async function scanDomain() {
+      const url = document.getElementById("domainInput").value.trim();
+      if (!url) return alert("اكتب اسم الدومين أولاً.");
+      const btn = document.getElementById("domainBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الفحص...";
+      try {
+        const res = await fetch("/api/scan-domain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert("خطأ: " + (data.detail || "تعذر فحص الدومين."));
+        renderReport(data);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "فحص الدومين";
+      }
+    }
+
+    function downloadJSON() {
+      if (!lastReport) return;
+      const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `shieldscan-report-${lastReport.target}.json`;
+      a.click();
+    }
+  </script>
+</body>
+</html>
