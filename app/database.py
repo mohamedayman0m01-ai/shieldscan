@@ -1,8 +1,10 @@
-﻿import json
+﻿import os
+import json
 import sqlite3
 from datetime import datetime
 
-DB_PATH = "shieldscan.db"
+DB_PATH = "/tmp/shieldscan.db" if os.getenv("VERCEL") else "shieldscan.db"
+
 
 
 def get_conn():
