@@ -88,7 +88,15 @@
     .theme-btn { border: none; background: transparent; color: var(--muted); padding: 7px 6px; border-radius: 7px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
     .theme-btn.active { background: var(--accent); color: var(--accent-text); }
     .status-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 0 4px; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+    .sidebar-cta {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 10px 12px; border-radius: 10px; text-decoration: none;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(229, 184, 75, 0.18));
+      border: 1px solid rgba(229, 184, 75, 0.35); color: var(--gold);
+      font-size: 12.5px; font-weight: 800; transition: transform 0.15s, border-color 0.15s;
+    }
+    .sidebar-cta:hover { transform: translateY(-1px); border-color: var(--gold); }
 
     .main { padding: 28px 32px 60px; min-width: 0; max-width: 1120px; width: 100%; margin: 0 auto; }
     @media (max-width: 640px) { .main { padding: 18px 16px 40px; } }
@@ -110,6 +118,7 @@
       font-size: 13px; outline: none;
     }
     input[type="text"] { width: 100%; direction: ltr; text-align: left; }
+    input.rtl-input { font-family: 'Cairo', sans-serif; direction: rtl; text-align: right; }
     select { font-family: 'Cairo', sans-serif; font-weight: 700; padding: 6px 12px; cursor: pointer; }
     input[type="text"]:focus, select:focus { border-color: var(--accent); }
 
@@ -142,12 +151,14 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       background: var(--accent); color: var(--accent-text); border: none; border-radius: 10px;
       padding: 10px 18px; font-family: inherit; font-size: 13.5px; font-weight: 800;
-      cursor: pointer; margin-top: 14px; transition: background 0.15s, opacity 0.15s;
+      cursor: pointer; margin-top: 14px; transition: background 0.15s, opacity 0.15s; text-decoration: none;
     }
     .btn:hover { background: var(--accent-hover); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-outline { background: var(--card-2); color: var(--text); border: 1px solid var(--border); margin-top: 0; }
     .btn-outline:hover { border-color: var(--accent); background: var(--card-2); }
+    .btn-gold { background: linear-gradient(135deg, #e5b84b, #d97706); color: #0f172a; margin-top: 0; }
+    .btn-gold:hover { opacity: 0.92; background: linear-gradient(135deg, #f0c75e, #d97706); }
     .btn-ai { background: #4f46e5; color: #ffffff; padding: 7px 14px; font-size: 12.5px; margin-top: 10px; }
     .btn-ai:hover { background: #4338ca; }
     .btn-sm { padding: 6px 12px; font-size: 12px; margin-top: 0; }
@@ -157,6 +168,14 @@
     .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .ex-chip { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer; }
     .ex-chip:hover { color: var(--accent); border-color: var(--accent); }
+
+    .pdf-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 16px;
+    }
+    .pdf-bar label { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .pdf-bar input { max-width: 260px; padding: 7px 12px; font-size: 13px; }
 
     .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
     @media (max-width: 720px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
@@ -177,10 +196,41 @@
     .badge.HIGH { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
     .badge.MEDIUM { background: rgba(245, 158, 11, 0.18); color: #d97706; }
     .badge.CAT { background: rgba(79, 70, 229, 0.14); color: #6366f1; }
+    .badge.AST { background: rgba(16, 185, 129, 0.16); color: var(--accent); }
     .finding-loc { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); direction: ltr; }
     .code-box { background: var(--code-bg); color: var(--code-text); padding: 10px 12px; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; direction: ltr; text-align: left; overflow-x: auto; margin: 10px 0; }
     .fix-line { font-size: 13.5px; color: var(--accent); font-weight: 600; }
     .ai-box { display: none; margin-top: 12px; background: var(--ai-bg); border: 1px solid var(--ai-border); color: var(--ai-text); border-radius: 10px; padding: 14px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.75; }
+
+    /* Manual Security Audit CTA Banner */
+    .audit-cta {
+      margin-top: 24px; padding: 22px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(229, 184, 75, 0.14));
+      border: 1px solid rgba(229, 184, 75, 0.4);
+      display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    }
+    .audit-cta-text { flex: 1; min-width: 240px; }
+    .audit-cta-text h4 { margin: 0 0 6px; font-size: 16.5px; font-weight: 800; color: var(--text); }
+    .audit-cta-text p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+    .audit-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Print-Only Executive Cover & Summary */
+    .print-only { display: none; }
+    .print-header {
+      border-bottom: 3px solid #059669; padding-bottom: 16px; margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+    }
+    .print-brand h1 { margin: 0; font-size: 24px; color: #0f172a; }
+    .print-brand p { margin: 4px 0 0; font-size: 13px; color: #475569; }
+    .print-meta { text-align: left; font-size: 12.5px; color: #334155; line-height: 1.7; }
+    .print-exec {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-right: 4px solid #059669;
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.7; color: #0f172a;
+    }
+    .print-footer {
+      margin-top: 24px; padding-top: 12px; border-top: 1px solid #cbd5e1;
+      font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between;
+    }
 
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13.5px; }
@@ -188,11 +238,24 @@
     .note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
 
     @media print {
-      .sidebar, #tabCode, #tabDomain, #tabHistory, .toolbar, .btn, .btn-ai { display: none !important; }
+      @page { margin: 14mm; size: A4; }
+      .sidebar, .page-header, #tabCode, #tabDomain, #tabHistory, .toolbar, .pdf-bar, .btn, .btn-ai, .audit-cta, .card-head .btn { display: none !important; }
+      .print-only { display: block !important; }
       .layout { display: block; }
       .main { max-width: 100%; padding: 0; }
-      body { background: #fff; color: #000; }
-      .card, .finding, .kpi { box-shadow: none !important; border: 1px solid #cbd5e1 !important; background: #fff !important; color: #0f172a !important; }
+      body { background: #fff !important; color: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .card { box-shadow: none !important; border: none !important; background: #fff !important; padding: 0 !important; }
+      .kpi { background: #f8fafc !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important; }
+      .kpi span { color: #475569 !important; }
+      .finding {
+        background: #fff !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important;
+        break-inside: avoid; page-break-inside: avoid; margin-bottom: 10px;
+      }
+      .finding.HIGH { border-right: 4px solid #dc2626 !important; }
+      .finding.MEDIUM { border-right: 4px solid #d97706 !important; }
+      .code-box { background: #f1f5f9 !important; color: #991b1b !important; border: 1px solid #e2e8f0 !important; white-space: pre-wrap; word-break: break-all; }
+      .fix-line { color: #047857 !important; }
+      .ai-box { background: #eef2ff !important; color: #1e1b4b !important; border: 1px solid #c7d2fe !important; }
     }
   </style>
 </head>
@@ -209,7 +272,7 @@
           </div>
           <div>
             <h1>ShieldScan</h1>
-            <small>AppSec Suite v0.7</small>
+            <small>AppSec Suite v0.8</small>
           </div>
         </div>
 
@@ -230,13 +293,17 @@
       </div>
 
       <div class="sidebar-footer">
+        <a id="sidebarAuditBtn" class="sidebar-cta" href="#" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          اطلب فحص أمني يدوي شامل
+        </a>
         <div class="theme-switch">
           <button id="btnDark" class="theme-btn active" onclick="setTheme('dark')">داكن فخم</button>
           <button id="btnLight" class="theme-btn" onclick="setTheme('light')">فاتح نظيف</button>
         </div>
         <div class="status-line">
           <span class="status-dot"></span>
-          <span>المحرك جاهز • 21 قاعدة + AI</span>
+          <span>المحرك جاهز • 25 قاعدة + AST + AI</span>
         </div>
       </div>
     </aside>
@@ -244,7 +311,7 @@
     <main class="main">
       <div class="page-header">
         <h2 id="pageTitle">فحص الكود والمشاريع</h2>
-        <p id="pageSub">تحليل ساكن للكود (Python, JS, PHP, Docker)، كشف الأسرار، وفحص ثغرات المكتبات (CVE).</p>
+        <p id="pageSub">تحليل ساكن ومنطقي للكود (Regex + AST)، كشف الأسرار، وفحص ثغرات المكتبات (CVE).</p>
       </div>
 
       <section id="tabCode">
@@ -335,12 +402,34 @@
       </section>
 
       <section id="results" style="display:none;" class="card">
+        <!-- Print-Only Executive Cover -->
+        <div class="print-only">
+          <div class="print-header">
+            <div class="print-brand">
+              <h1>ShieldScan — تقرير التقييم الأمني</h1>
+              <p>Security Assessment &amp; Automated Code Audit Report</p>
+            </div>
+            <div class="print-meta">
+              <div><strong>العميل / الشركة:</strong> <span id="printClientName">غير محدد</span></div>
+              <div><strong>الهدف المفحوص:</strong> <span id="printTargetName">—</span></div>
+              <div><strong>تاريخ التقرير:</strong> <span id="printDate">—</span></div>
+              <div><strong>مستوى الخطورة العام:</strong> <span id="printRiskLevel">—</span></div>
+            </div>
+          </div>
+          <div id="printExecSummary" class="print-exec"></div>
+        </div>
+
         <div class="card-head">
           <h3 id="reportTarget">تقرير الفحص</h3>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" onclick="downloadJSON()">تصدير JSON</button>
-            <button class="btn btn-outline btn-sm" onclick="window.print()">طباعة PDF</button>
+            <button class="btn btn-gold btn-sm" onclick="exportPDFReport()">تصدير تقرير PDF احترافي</button>
           </div>
+        </div>
+
+        <div class="pdf-bar">
+          <label for="clientNameInput">اسم العميل أو الشركة (يظهر في غلاف الـ PDF):</label>
+          <input type="text" id="clientNameInput" class="rtl-input" placeholder="مثال: شركة النور للبرمجيات" />
         </div>
 
         <div id="tlsBanner" class="tls-banner"></div>
@@ -357,11 +446,28 @@
             <button class="filter-pill active" onclick="setFilter('ALL', this)">الكل</button>
             <button class="filter-pill" onclick="setFilter('HIGH', this)">HIGH فقط</button>
             <button class="filter-pill" onclick="setFilter('MEDIUM', this)">MEDIUM فقط</button>
+            <button class="filter-pill" onclick="setFilter('AST', this)">ثغرات منطقية (AST)</button>
             <button class="filter-pill" onclick="setFilter('SCA (CVE)', this)">ثغرات المكتبات</button>
           </div>
         </div>
 
         <div id="findingsList"></div>
+
+        <!-- High-Converting Manual Audit CTA Banner -->
+        <div id="auditCtaBanner" class="audit-cta">
+          <div class="audit-cta-text">
+            <h4 id="ctaTitle">محتاج مراجعة أمنية يدوية شاملة وإصلاح الثغرات لمشروعك؟</h4>
+            <p id="ctaDesc">الفحص التلقائي خطوة ممتازة، لكن الثغرات الحرجة وثغرات الـ Business Logic بتحتاج مهندس أمن سيبراني يراجعها ويقفلها قبل تسليم المشروع أو إطلاقه.</p>
+          </div>
+          <div class="audit-cta-actions">
+            <a id="ctaWhatsappBtn" class="btn btn-gold" href="#" target="_blank" rel="noopener">اطلب فحص يدوي (واتساب)</a>
+          </div>
+        </div>
+
+        <div class="print-only print-footer">
+          <span>تم إنشاء هذا التقرير بواسطة منصة ShieldScan AppSec Suite</span>
+          <span>للمراجعة الأمنية اليدوية وإصلاح الثغرات — تواصل معنا عبر الموقع</span>
+        </div>
       </section>
     </main>
   </div>
@@ -376,6 +482,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/dockerfile/dockerfile.min.js"></script>
 
   <script>
+    // =========================================================================
+    // رقم الواتساب بالصيغة الدولية لاستقبال طلبات الفحص اليدوي:
+    // =========================================================================
+    const AUDIT_WHATSAPP_NUMBER = "201020425448";
+
     const isLocalEnv = ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const MAX_ZIP_MB = isLocalEnv ? 500 : 4;
 
@@ -385,6 +496,14 @@
       document.getElementById("zipLimitPill").textContent = "حتى 500MB";
       document.getElementById("zipLimitNote").textContent = "الحد الأقصى 500MB — حماية ضد Zip Slip و Zip Bomb";
     }
+
+    function buildWhatsAppUrl(message) {
+      return `https://wa.me/${AUDIT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    }
+
+    document.getElementById("sidebarAuditBtn").href = buildWhatsAppUrl(
+      "السلام عليكم، تواصلت معاك من موقع ShieldScan ومحتاج أطلب فحص أمني يدوي شامل لمشروعي."
+    );
 
     let lastReport = null;
     let currentFilter = "ALL";
@@ -479,7 +598,7 @@
 
     function switchTab(tab) {
       const titles = {
-        code: ["فحص الكود والمشاريع", "تحليل ساكن للكود (Python, JS, PHP, Docker)، كشف الأسرار، وفحص ثغرات المكتبات (CVE)."],
+        code: ["فحص الكود والمشاريع", "تحليل ساكن ومنطقي للكود (Regex + AST)، كشف الأسرار، وفحص ثغرات المكتبات (CVE)."],
         domain: ["فحص أمان الدومين", "مراجعة سلبية لشهادة الـ TLS والـ Security Headers للمواقع المملوكة لك."],
         history: ["سجل الفحوصات", "استعراض التقارير السابقة المحفوظة في قاعدة بيانات SQLite."]
       };
@@ -500,6 +619,56 @@
       document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       if (lastReport) renderFindingsList(lastReport.findings || []);
+    }
+
+    function updateAuditCTA(data) {
+      const findings = data.findings || [];
+      const high = findings.filter(f => f.severity === "HIGH").length;
+      const score = data.security_score ?? 100;
+      const target = data.target || "المشروع";
+
+      const titleEl = document.getElementById("ctaTitle");
+      const descEl = document.getElementById("ctaDesc");
+      if (findings.length > 0) {
+        titleEl.textContent = `تم اكتشاف ${findings.length} ملاحظة أمنية (${high} عالية الخطورة) — عايز نقفلها صح؟`;
+        descEl.textContent = "الفحص التلقائي يكشف البداية فقط. اطلب مراجعة أمنية يدوية شاملة (Manual Code & Logic Audit) مع خطة إصلاح كاملة وتقرير تسليم رسمي لعملائك.";
+      } else {
+        titleEl.textContent = "نتيجة ممتازة في الفحص التلقائي! جاهز لمراجعة الـ Business Logic؟";
+        descEl.textContent = "احجز مراجعة أمنية يدوية قبل الإطلاق للتأكد من عدم وجود ثغرات صلاحيات أو منطق أعمال لا تكتشفها الأدوات الآلية.";
+      }
+
+      const msg = `السلام عليكم، استخدمت ShieldScan لفحص (${target}) وطلعت النتيجة ${findings.length} ملاحظة (منها ${high} عالية الخطورة) بدرجة أمان ${score}/100، ومحتاج أطلب فحص أمني يدوي شامل وإصلاح الثغرات.`;
+      document.getElementById("ctaWhatsappBtn").href = buildWhatsAppUrl(msg);
+    }
+
+    function exportPDFReport() {
+      if (!lastReport) return;
+      const findings = lastReport.findings || [];
+      const high = findings.filter(f => f.severity === "HIGH").length;
+      const med = findings.filter(f => f.severity === "MEDIUM").length;
+      const score = lastReport.security_score ?? 100;
+      const clientName = document.getElementById("clientNameInput").value.trim() || "تقرير تقييم أمني عام";
+      const riskLabel = score >= 80 ? "منخفض (آمن نسبياً)" : score >= 50 ? "متوسط (يحتاج معالجة)" : "مرتفع / حرج (يتطلب تدخل فوري)";
+
+      document.getElementById("printClientName").textContent = clientName;
+      document.getElementById("printTargetName").textContent = lastReport.target || "—";
+      document.getElementById("printDate").textContent = new Date().toLocaleDateString("ar-EG", {
+        year: "numeric", month: "long", day: "numeric"
+      });
+      document.getElementById("printRiskLevel").textContent = riskLabel;
+      document.getElementById("printExecSummary").textContent =
+        `الملخص التنفيذي: تم إجراء فحص أمني تلقائي للهدف (${lastReport.target || "المشروع"}) وحقق درجة أمان ${score} من 100. ` +
+        `رصد المحرك إجمالي ${findings.length} ملاحظة أمنية (منها ${high} ملاحظة عالية الخطورة و${med} متوسطة الخطورة). ` +
+        (high > 0
+          ? "نوصي بشدة بمعالجة الثغرات عالية الخطورة أولاً قبل النشر في بيئة الإنتاج وإجراء مراجعة يدوية لثغرات منطق الأعمال."
+          : "الوضع الأساسي جيد في الفحص التلقائي، ونوصي بمراجعة دورية للمكتبات وإعدادات السيرفر.");
+
+      const prevFilter = currentFilter;
+      currentFilter = "ALL";
+      renderFindingsList(findings);
+      window.print();
+      currentFilter = prevFilter;
+      renderFindingsList(findings);
     }
 
     function renderReport(data) {
@@ -529,6 +698,7 @@
       document.getElementById("highCount").textContent = findings.filter(f => f.severity === "HIGH").length;
       document.getElementById("medCount").textContent = findings.filter(f => f.severity === "MEDIUM").length;
 
+      updateAuditCTA(data);
       renderFindingsList(findings);
       document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -539,6 +709,7 @@
       const filtered = allFindings.filter(f => {
         if (currentFilter === "ALL") return true;
         if (currentFilter === "HIGH" || currentFilter === "MEDIUM") return f.severity === currentFilter;
+        if (currentFilter === "AST") return (f.rule_id || "").startsWith("AST-");
         return f.category === currentFilter;
       });
 
@@ -563,9 +734,10 @@
         sev.className = "badge " + item.severity;
         sev.textContent = item.severity;
 
+        const isAst = (item.rule_id || "").startsWith("AST-");
         const cat = document.createElement("span");
-        cat.className = "badge CAT";
-        cat.textContent = item.category || "SAST";
+        cat.className = "badge " + (isAst ? "AST" : "CAT");
+        cat.textContent = isAst ? "AST LOGIC" : (item.category || "SAST");
 
         const title = document.createElement("strong");
         title.textContent = `${item.rule_id} — ${item.title}`;
