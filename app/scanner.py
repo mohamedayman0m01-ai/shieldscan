@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import json
 import httpx
@@ -7,10 +7,10 @@ RULES = [
     # --- Secrets (All files) ---
     {
         "id": "SECRET-001",
-        "title": "Hardcoded API Key or Password",
+        "title": "Hardcoded API Key, Master Key, or Password",
         "severity": "HIGH",
         "types": None,
-        "pattern": r'(?i)(api_key|secret_key|password|token|private_key)\s*[:=]\s*["\'][^"\']{6,}["\']',
+        "pattern": r'(?i)(?:^|[\s,{])(?:self\.)?[a-z0-9_]*(?:api_key|secret_key|master_key|admin_key|jwt_secret|backdoor|password|passwd|auth_token|access_token|token|private_key)[a-z0-9_]*\s*[:=]\s*["\'][^"\'{}\n]{4,}["\']',
         "fix": "Move the secret to an Environment Variable (.env) and rotate the exposed key."
     },
     {
@@ -62,6 +62,38 @@ RULES = [
         "types": {".py"},
         "pattern": r'\b(pickle\.loads?|yaml\.load\s*\([^)]*(?!SafeLoader))',
         "fix": "Use json or yaml.safe_load() instead of pickle or unsafe yaml.load."
+    },
+    {
+        "id": "PY-004",
+        "title": "Hardcoded Credentials in SQL Statement",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'(?i)INSERT\s+(?:OR\s+\w+\s+)?INTO\s+\w+\s*\([^)]*password[^)]*\)\s*VALUES\s*\([^)]*["\'][^"\'{}\n]+["\']',
+        "fix": "Avoid seeding plaintext passwords in SQL statements; store salted hashes using bcrypt or argon2."
+    },
+    {
+        "id": "PY-005",
+        "title": "Sensitive Data Logged in Plaintext",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'(?i)\b(?:write|print|logging\.(?:debug|info|warning|error|critical)|logger\.(?:debug|info|warning|error|critical))\s*\([^)]*(?:\{[^}]*(?:pass(?:word|wd)?|secret|token|api_key|master_key)[^}]*\}|(?:,|\+)\s*[a-z0-9_]*(?:pass(?:word|wd)?|secret|token|api_key|master_key)\b)',
+        "fix": "Never log or print passwords, tokens, or secrets; log only non-sensitive metadata like username and status."
+    },
+    {
+        "id": "PY-006",
+        "title": "Verbose Database / SQL Error Exposure",
+        "severity": "MEDIUM",
+        "types": {".py"},
+        "pattern": r'(?i)\b(?:print|return)\b[^\n]*(?:sql\s*error|database\s*error|db\s*error|traceback|query\s*:\s*\{)[^\n]*',
+        "fix": "Show a generic error message to users and record technical error details internally in secure logs."
+    },
+    {
+        "id": "PY-007",
+        "title": "Insecure Plaintext Password / Backdoor Comparison",
+        "severity": "HIGH",
+        "types": {".py"},
+        "pattern": r'(?i)\bif\s+[^\n]*\bpass(?:word|wd)?\s*==\s*(?:["\'][^"\']+["\']|[A-Z][A-Z0-9_]*(?:KEY|PASS|SECRET|TOKEN)[A-Z0-9_]*)',
+        "fix": "Remove hardcoded backdoor checks and verify passwords using a strong hash with constant-time comparison."
     },
     {
         "id": "TLS-001",
@@ -177,11 +209,11 @@ RULES = [
     # --- General SQL & Config ---
     {
         "id": "SQLI-001",
-        "title": "Possible SQL Injection (String Formatting in Query)",
+        "title": "Possible SQL Injection (String Formatting / Interpolation in Query)",
         "severity": "HIGH",
         "types": {".py", ".js", ".ts", ".php"},
-        "pattern": r'(?i)(SELECT|INSERT|UPDATE|DELETE)\s+.+?(%s|\{\}|\+\s*[a-zA-Z_])',
-        "fix": "Use parameterized queries (prepared statements) instead of string concatenation."
+        "pattern": r'(?i)\b(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b[^\n]*(?:\{[^}\n]*\}|\$\{[^}\n]+\}|%s|\+\s*[a-zA-Z_])',
+        "fix": "Use parameterized queries (prepared statements) instead of string formatting or concatenation."
     },
     {
         "id": "CONFIG-001",
