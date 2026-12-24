@@ -3,16 +3,30 @@ import re
 import zipfile
 import tempfile
 import httpx
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from app.scanner import RULES, scan_directory, calculate_score, get_file_type, scan_python_ast
 from app.domain_scanner import scan_domain
-from app.database import init_db, save_scan, list_scans, get_scan, delete_scan
+from app.database import (
+    init_db,
+    save_scan,
+    list_scans,
+    get_scan,
+    delete_scan,
+    get_or_create_profile,
+    check_and_increment_quota,
+)
 
 app = FastAPI(title="ShieldScan API")
 MAX_ZIP_SIZE = 500 * 1024 * 1024
 MAX_UNCOMPRESSED_SIZE = 2 * 1024 * 1024 * 1024
+FREE_DAILY_LIMIT = 5
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "").strip()
+AUTH_ENABLED = bool(SUPABASE_URL and SUPABASE_ANON_KEY)
+
 init_db()
 
 
@@ -47,13 +61,94 @@ def redact_secrets(text: str) -> str:
     return text
 
 
+def verify_user_token(authorization: str | None) -> dict | None:
+    """Verifies a Supabase Bearer JWT and returns {'id', 'email'} or None."""
+    if not AUTH_ENABLED:
+        return None
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="يرجى تسجيل الدخول بحساب GitHub أولاً لاستخدام الفحص.")
+
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="جلسة الدخول غير صالحة، يرجى تسجيل الدخول مجدداً.")
+
+    try:
+        resp = httpx.get(
+            f"{SUPABASE_URL}/auth/v1/user",
+            headers={
+                "apikey": SUPABASE_ANON_KEY,
+                "Authorization": f"Bearer {token}",
+            },
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="انتهت جلسة الدخول، يرجى تسجيل الدخول بحساب GitHub مجدداً.")
+        data = resp.json()
+        return {
+            "id": data.get("id"),
+            "email": data.get("email") or data.get("user_metadata", {}).get("user_name") or "",
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="تعذر التحقق من جلسة الدخول حالياً.")
+
+
+def enforce_user_quota(authorization: str | None) -> tuple[str | None, dict | None]:
+    user = verify_user_token(authorization)
+    if not user:
+        return None, None
+    allowed, profile = check_and_increment_quota(
+        user["id"], user["email"], free_daily_limit=FREE_DAILY_LIMIT
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"استهلكت الحد اليومي للباقة المجانية ({FREE_DAILY_LIMIT} فحوصات يومياً). قم بالترقية لباقة Pro للحصول على فحوصات غير محدودة."
+        )
+    quota_info = {
+        "plan": profile.get("plan", "free"),
+        "daily_scans_used": profile.get("daily_scans_used", 0),
+        "daily_limit": None if profile.get("plan") == "pro" else FREE_DAILY_LIMIT,
+    }
+    return user["id"], quota_info
+
+
 @app.get("/")
 def serve_dashboard():
     return FileResponse("app/index.html")
 
 
+@app.get("/api/auth-config")
+def api_auth_config():
+    return {
+        "auth_enabled": AUTH_ENABLED,
+        "supabase_url": SUPABASE_URL if AUTH_ENABLED else "",
+        "supabase_anon_key": SUPABASE_ANON_KEY if AUTH_ENABLED else "",
+        "free_daily_limit": FREE_DAILY_LIMIT,
+    }
+
+
+@app.get("/api/me")
+def api_me(authorization: str | None = Header(default=None)):
+    if not AUTH_ENABLED:
+        return {"auth_enabled": False, "plan": "pro", "daily_scans_used": 0, "daily_limit": None}
+    user = verify_user_token(authorization)
+    profile = get_or_create_profile(user["id"], user["email"])
+    plan = (profile.get("plan") or "free").lower()
+    return {
+        "auth_enabled": True,
+        "id": user["id"],
+        "email": profile.get("email") or user["email"],
+        "plan": plan,
+        "daily_scans_used": int(profile.get("daily_scans_used") or 0),
+        "daily_limit": None if plan == "pro" else FREE_DAILY_LIMIT,
+    }
+
+
 @app.post("/api/scan-code")
-def api_scan_code(req: CodeRequest):
+def api_scan_code(req: CodeRequest, authorization: str | None = Header(default=None)):
+    user_id, quota_info = enforce_user_quota(authorization)
     findings = []
     ftype = get_file_type(req.filename)
     for line_num, line in enumerate(req.code.splitlines(), start=1):
@@ -81,31 +176,40 @@ def api_scan_code(req: CodeRequest):
         "total_issues": len(findings),
         "findings": findings
     }
-    report["scan_id"] = save_scan("CODE", report)
+    report["scan_id"] = save_scan("CODE", report, user_id=user_id)
+    if quota_info:
+        report["quota"] = quota_info
     return report
 
 
 @app.post("/api/scan-folder")
-def api_scan_folder(req: FolderRequest):
+def api_scan_folder(req: FolderRequest, authorization: str | None = Header(default=None)):
+    user_id, quota_info = enforce_user_quota(authorization)
     if not os.path.isdir(req.path):
         raise HTTPException(status_code=400, detail="Folder path not found.")
     report = scan_directory(req.path)
-    report["scan_id"] = save_scan("FOLDER", report)
+    report["scan_id"] = save_scan("FOLDER", report, user_id=user_id)
+    if quota_info:
+        report["quota"] = quota_info
     return report
 
 
 @app.post("/api/scan-domain")
-def api_scan_domain(req: DomainRequest):
+def api_scan_domain(req: DomainRequest, authorization: str | None = Header(default=None)):
+    user_id, quota_info = enforce_user_quota(authorization)
     try:
         report = scan_domain(req.url)
-        report["scan_id"] = save_scan("DOMAIN", report)
+        report["scan_id"] = save_scan("DOMAIN", report, user_id=user_id)
+        if quota_info:
+            report["quota"] = quota_info
         return report
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/scan-zip")
-async def api_scan_zip(file: UploadFile = File(...)):
+async def api_scan_zip(file: UploadFile = File(...), authorization: str | None = Header(default=None)):
+    user_id, quota_info = enforce_user_quota(authorization)
     if not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are allowed.")
 
@@ -142,32 +246,41 @@ async def api_scan_zip(file: UploadFile = File(...)):
 
         report = scan_directory(extract_dir)
         report["target"] = file.filename
-        report["scan_id"] = save_scan("ZIP", report)
+        report["scan_id"] = save_scan("ZIP", report, user_id=user_id)
+        if quota_info:
+            report["quota"] = quota_info
         return report
 
 
 @app.get("/api/history")
-def api_history():
-    return {"scans": list_scans()}
+def api_history(authorization: str | None = Header(default=None)):
+    user = verify_user_token(authorization)
+    user_id = user["id"] if user else None
+    return {"scans": list_scans(user_id=user_id)}
 
 
 @app.get("/api/history/{scan_id}")
-def api_history_detail(scan_id: int):
-    report = get_scan(scan_id)
+def api_history_detail(scan_id: int, authorization: str | None = Header(default=None)):
+    user = verify_user_token(authorization)
+    user_id = user["id"] if user else None
+    report = get_scan(scan_id, user_id=user_id)
     if not report:
         raise HTTPException(status_code=404, detail="Scan not found.")
     return report
 
 
 @app.delete("/api/history/{scan_id}")
-def api_history_delete(scan_id: int):
-    if not delete_scan(scan_id):
+def api_history_delete(scan_id: int, authorization: str | None = Header(default=None)):
+    user = verify_user_token(authorization)
+    user_id = user["id"] if user else None
+    if not delete_scan(scan_id, user_id=user_id):
         raise HTTPException(status_code=404, detail="Scan not found.")
     return {"deleted": True}
 
 
 @app.post("/api/ai-fix")
-async def api_ai_fix(req: FixRequest):
+async def api_ai_fix(req: FixRequest, authorization: str | None = Header(default=None)):
+    verify_user_token(authorization)
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         raise HTTPException(
