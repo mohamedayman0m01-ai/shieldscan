@@ -223,7 +223,65 @@ RULES = [
         "types": {".py", ".env", ".json", ".yml", ".yaml"},
         "pattern": r'(?i)debug\s*[:=]\s*True',
         "fix": "Disable debug=True before deploying to production."
+    },
+    # --- Backdoor, Malware & Data-Exfiltration Detection ---
+    {
+        "id": "BACKDOOR-001",
+        "title": "Suspicious Data Exfiltration / Hidden Webhook (Telegram, Discord, Ngrok)",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".env", ".json"},
+        "pattern": r'(?i)(?:api\.telegram\.org/bot|discord(?:app)?\.com/api/webhooks|webhook\.site|requestbin|pipedream\.net|ngrok(?:-free)?\.(?:io|app))',
+        "fix": "Verify whether this external webhook/bot URL is legitimate. Malicious scripts often exfiltrate stolen credentials or database dumps to Telegram/Discord webhooks."
+    },
+    {
+        "id": "BACKDOOR-002",
+        "title": "Obfuscated / Encoded Code Execution (Base64 / Gzip / Rot13 + Eval/Exec)",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".jsx", ".tsx", ".php"},
+        "pattern": r'(?i)(?:\b(?:eval|exec|assert|Function)\s*\([^\n]*(?:base64_decode|b64decode|atob|gzinflate|gzuncompress|str_rot13|fromhex|unescape)|base64_decode\s*\([^\n]*\)\s*\))',
+        "fix": "Never execute dynamically decoded/obfuscated payloads. Decode and inspect the hidden payload manually in an isolated environment and remove unauthorized backdoors."
+    },
+    {
+        "id": "BACKDOOR-003",
+        "title": "Web Shell / Remote Command Backdoor ($_GET/$_POST -> Shell or Reverse Shell)",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".php"},
+        "pattern": r'(?i)(?:\b(?:system|exec|shell_exec|passthru|popen|proc_open|eval|assert)\s*\([^\n]*\$_(?:GET|POST|REQUEST|COOKIE|SERVER)|(?:/bin/(?:ba)?sh|cmd\.exe|powershell\s+-e(?:nc)?)|\bnc\s+-e\b|pty\.spawn\s*\()',
+        "fix": "Remove remote command execution backdoors immediately. Never pass HTTP request parameters into OS command or code execution functions."
+    },
+    {
+        "id": "BACKDOOR-004",
+        "title": "Remote Payload Download & Execution (Dropper Pattern)",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".php"},
+        "pattern": r'(?i)(?:(?:eval|exec)\s*\([^\n]*(?:urlopen|requests\.get|file_get_contents|curl_exec|fetch)\s*\(|(?:curl|wget)[^|\n]+\|\s*(?:ba)?sh\b)',
+        "fix": "Do not download and execute remote code at runtime. Host and review all dependencies locally with pinned versions."
+    },
+    {
+        "id": "BACKDOOR-005",
+        "title": "Heavy Hex / Escaped String Obfuscation (Hidden Backdoor Indicator)",
+        "severity": "MEDIUM",
+        "types": {".py", ".js", ".ts", ".jsx", ".tsx", ".php"},
+        "pattern": r'(?:\\x[0-9a-fA-F]{2}){8,}|(?:\\u[0-9a-fA-F]{4}){8,}',
+        "fix": "Inspect heavily hex/unicode-escaped strings; legitimate application code rarely hides logic inside long escape sequences."
+    },
+    {
+        "id": "BACKDOOR-006",
+        "title": "Suspicious Raw IP External URL (Potential C2 / Unauthorized Server)",
+        "severity": "MEDIUM",
+        "types": {".py", ".js", ".ts", ".jsx", ".tsx", ".php"},
+        "pattern": r'https?://(?!127\.0\.0\.1|0\.0\.0\.0|localhost|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?',
+        "fix": "Verify any hardcoded public IP address in the script. Legitimate services typically use named domains over HTTPS rather than raw public IPs."
+    },
+    {
+        "id": "BACKDOOR-007",
+        "title": "Suspicious Outbound Credential / Environment Exfiltration",
+        "severity": "HIGH",
+        "types": {".py", ".js", ".ts", ".php"},
+        "pattern": r'(?i)(?:requests\.post|fetch|axios\.post|curl_setopt|urllib\.request)[^\n]*(?:os\.environ|process\.env|\$_ENV|\$_COOKIE|document\.cookie)',
+        "fix": "Review why environment variables or browser cookies are being sent in an outbound HTTP request; this is a common credential-stealing pattern."
     }
+
 ]
 
 IGNORED_DIRS = {"venv", ".git", "__pycache__", "node_modules", "vendor", "dist", "build"}
