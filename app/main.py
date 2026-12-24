@@ -66,7 +66,7 @@ def verify_user_token(authorization: str | None) -> dict | None:
     if not AUTH_ENABLED:
         return None
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="يرجى تسجيل الدخول بحساب GitHub أولاً لاستخدام الفحص.")
+        raise HTTPException(status_code=401, detail="يرجى تسجيل الدخول بحساب GitHub لاستخدام هذه الميزة (رفع ZIP، السجل، أو الإصلاح بالذكاء الاصطناعي).")
 
     token = authorization.split(" ", 1)[1].strip()
     if not token:
@@ -95,6 +95,7 @@ def verify_user_token(authorization: str | None) -> dict | None:
 
 
 def enforce_user_quota(authorization: str | None) -> tuple[str | None, dict | None]:
+    """Requires login (when AUTH_ENABLED) and enforces daily quota."""
     user = verify_user_token(authorization)
     if not user:
         return None, None
@@ -112,6 +113,13 @@ def enforce_user_quota(authorization: str | None) -> tuple[str | None, dict | No
         "daily_limit": None if profile.get("plan") == "pro" else FREE_DAILY_LIMIT,
     }
     return user["id"], quota_info
+
+
+def optional_user_quota(authorization: str | None) -> tuple[str | None, dict | None]:
+    """Allows instant Guest Trial without login; tracks quota & history if logged in."""
+    if not AUTH_ENABLED or not authorization or not authorization.lower().startswith("bearer "):
+        return None, None
+    return enforce_user_quota(authorization)
 
 
 @app.get("/")
@@ -148,7 +156,7 @@ def api_me(authorization: str | None = Header(default=None)):
 
 @app.post("/api/scan-code")
 def api_scan_code(req: CodeRequest, authorization: str | None = Header(default=None)):
-    user_id, quota_info = enforce_user_quota(authorization)
+    user_id, quota_info = optional_user_quota(authorization)
     findings = []
     ftype = get_file_type(req.filename)
     for line_num, line in enumerate(req.code.splitlines(), start=1):
@@ -176,7 +184,8 @@ def api_scan_code(req: CodeRequest, authorization: str | None = Header(default=N
         "total_issues": len(findings),
         "findings": findings
     }
-    report["scan_id"] = save_scan("CODE", report, user_id=user_id)
+    if user_id or not AUTH_ENABLED:
+        report["scan_id"] = save_scan("CODE", report, user_id=user_id)
     if quota_info:
         report["quota"] = quota_info
     return report
@@ -196,10 +205,11 @@ def api_scan_folder(req: FolderRequest, authorization: str | None = Header(defau
 
 @app.post("/api/scan-domain")
 def api_scan_domain(req: DomainRequest, authorization: str | None = Header(default=None)):
-    user_id, quota_info = enforce_user_quota(authorization)
+    user_id, quota_info = optional_user_quota(authorization)
     try:
         report = scan_domain(req.url)
-        report["scan_id"] = save_scan("DOMAIN", report, user_id=user_id)
+        if user_id or not AUTH_ENABLED:
+            report["scan_id"] = save_scan("DOMAIN", report, user_id=user_id)
         if quota_info:
             report["quota"] = quota_info
         return report
