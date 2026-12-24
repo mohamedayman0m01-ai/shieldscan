@@ -1,3 +1,4 @@
+import ast
 import os
 import re
 import json
@@ -68,7 +69,7 @@ RULES = [
         "title": "Hardcoded Credentials in SQL Statement",
         "severity": "HIGH",
         "types": {".py"},
-        "pattern": r'(?i)INSERT\s+(?:OR\s+\w+\s+)?INTO\s+\w+\s*\([^)]*password[^)]*\)\s*VALUES\s*\([^)]*["\'][^"\'{}\n]+["\']',
+        "pattern": r'(?i)INSERT\s+(?:OR\s+\w+\s+)?INTO\s+\w+\s*\([^)]*password[^)]*\)\s*VALUES\s*\([^)]*["\'][a-zA-Z0-9_@.!#$%^&*-]{3,}["\']',
         "fix": "Avoid seeding plaintext passwords in SQL statements; store salted hashes using bcrypt or argon2."
     },
     {
@@ -228,6 +229,187 @@ RULES = [
 IGNORED_DIRS = {"venv", ".git", "__pycache__", "node_modules", "vendor", "dist", "build"}
 ALLOWED_TYPES = {".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".env", ".json", ".yml", ".yaml", "dockerfile"}
 
+HASHING_HINTS = {
+    "bcrypt", "argon2", "pbkdf2_hmac", "scrypt", "hashlib",
+    "generate_password_hash", "check_password_hash", "hash_password",
+    "verify_password", "passlib", "compare_digest", "pwd_context"
+}
+RATE_LIMIT_HINTS = {
+    "sleep", "rate_limit", "limiter", "max_attempts", "attempts",
+    "lockout", "cooldown", "backoff", "throttle"
+}
+
+
+def _get_call_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return ""
+
+
+def _collect_identifiers(node: ast.AST) -> set[str]:
+    names = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name):
+            names.add(child.id.lower())
+        elif isinstance(child, ast.Attribute):
+            names.add(child.attr.lower())
+        elif isinstance(child, ast.Import):
+            for alias in child.names:
+                names.add(alias.name.split(".")[0].lower())
+        elif isinstance(child, ast.ImportFrom) and child.module:
+            names.add(child.module.split(".")[0].lower())
+            for alias in child.names:
+                names.add(alias.name.lower())
+    return names
+
+
+def _collect_string_literals(node: ast.AST) -> list[str]:
+    strings = []
+    for child in ast.walk(node):
+        if isinstance(child, ast.Constant) and isinstance(child.value, str):
+            strings.append(child.value.lower())
+    return strings
+
+
+def scan_python_ast(source: str, rel_path: str) -> list[dict]:
+    """AST-based logic & structural security analyzer for Python files."""
+    findings = []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return findings
+
+    lines = source.splitlines()
+    file_identifiers = _collect_identifiers(tree)
+    has_file_hashing = bool(file_identifiers & HASHING_HINTS)
+
+    def add_finding(line_no: int, rule_id: str, title: str, severity: str, fix: str):
+        snippet = lines[line_no - 1].strip()[:95] if 1 <= line_no <= len(lines) else ""
+        findings.append({
+            "category": "SAST",
+            "file": rel_path,
+            "line": line_no,
+            "rule_id": rule_id,
+            "title": title,
+            "severity": severity,
+            "snippet": snippet,
+            "fix": fix
+        })
+
+    for node in ast.walk(tree):
+        # 1. Function-level auth & logic checks
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fname = node.name.lower()
+            func_ids = _collect_identifiers(node)
+            func_strings = _collect_string_literals(node)
+            uses_password = "password" in func_ids or "passwd" in func_ids
+            uses_db = "execute" in func_ids
+
+            is_login_fn = any(k in fname for k in ("login", "signin", "sign_in", "authenticate", "auth"))
+            is_register_fn = any(k in fname for k in ("register", "signup", "sign_up", "create_user"))
+
+            # AST-001: Missing password hashing in login/register functions
+            if (is_login_fn or is_register_fn) and uses_password and uses_db and not has_file_hashing:
+                add_finding(
+                    node.lineno,
+                    "AST-001",
+                    f"Missing Password Hashing in '{node.name}()' (Plaintext Storage/Check)",
+                    "HIGH",
+                    "Hash passwords with bcrypt, argon2, or hashlib.pbkdf2_hmac + random salt before storing or comparing."
+                )
+
+            # AST-002: Username Enumeration via distinct error messages in login
+            if is_login_fn:
+                mentions_wrong_pass = any(
+                    any(w in s for w in ("wrong password", "invalid password", "incorrect password", "كلمة المرور خطأ"))
+                    for s in func_strings
+                )
+                mentions_no_user = any(
+                    any(w in s for w in ("does not exist", "not exist", "user not found", "unknown user", "no such user", "المستخدم غير موجود"))
+                    for s in func_strings
+                )
+                if mentions_wrong_pass and mentions_no_user:
+                    add_finding(
+                        node.lineno,
+                        "AST-002",
+                        f"Username Enumeration Risk in '{node.name}()'",
+                        "MEDIUM",
+                        "Return a single generic error message (e.g., 'Invalid username or password') for all login failures."
+                    )
+
+            # AST-003: Weak / Missing Password Strength Policy in registration
+            if is_register_fn and uses_password:
+                has_len_check = any(
+                    isinstance(child, ast.Call) and _get_call_name(child.func) == "len"
+                    for child in ast.walk(node)
+                )
+                has_validator = bool(func_ids & {"validate_password", "check_strength", "is_strong_password", "match", "search"})
+                if not has_len_check and not has_validator:
+                    add_finding(
+                        node.lineno,
+                        "AST-003",
+                        f"Missing Password Strength Validation in '{node.name}()'",
+                        "MEDIUM",
+                        "Enforce minimum password length (e.g., >= 12 chars) and complexity checks during registration."
+                    )
+
+            # AST-004: Tainted variable passed to cursor.execute() (even multi-line/indirect)
+            tainted_vars = set()
+            for child in ast.walk(node):
+                if isinstance(child, ast.Assign):
+                    is_dynamic_str = isinstance(child.value, ast.JoinedStr) or (
+                        isinstance(child.value, ast.BinOp) and isinstance(child.value.op, (ast.Add, ast.Mod))
+                    ) or (
+                        isinstance(child.value, ast.Call) and _get_call_name(child.value.func) == "format"
+                    )
+                    if is_dynamic_str:
+                        for target in child.targets:
+                            if isinstance(target, ast.Name):
+                                tainted_vars.add(target.id)
+                elif isinstance(child, ast.Call) and _get_call_name(child.func) == "execute" and child.args:
+                    first_arg = child.args[0]
+                    if isinstance(first_arg, ast.Name) and first_arg.id in tainted_vars:
+                        add_finding(
+                            child.lineno,
+                            "AST-004",
+                            f"Tainted Dynamic Query Variable '{first_arg.id}' Passed to execute()",
+                            "HIGH",
+                            "Use parameterized queries: cursor.execute('SELECT ... WHERE x = ?', (val,)) instead of building SQL strings."
+                        )
+
+        # 2. AST-005: Unthrottled login loop (No brute-force / rate-limit protection)
+        if isinstance(node, ast.While) and isinstance(node.test, ast.Constant) and node.test.value is True:
+            loop_calls = {
+                _get_call_name(c.func).lower()
+                for c in ast.walk(node)
+                if isinstance(c, ast.Call)
+            }
+            if any(k in call for call in loop_calls for k in ("login", "authenticate", "signin")):
+                if not (file_identifiers & RATE_LIMIT_HINTS):
+                    add_finding(
+                        node.lineno,
+                        "AST-005",
+                        "Unthrottled Authentication Loop (No Brute-Force / Rate-Limit Protection)",
+                        "MEDIUM",
+                        "Add a maximum failed-attempt limit, exponential backoff/delay, or account lockout mechanism."
+                    )
+
+        # 3. AST-006: Silent exception swallowing (except: pass)
+        if isinstance(node, ast.ExceptHandler):
+            if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+                if node.type is None or (isinstance(node.type, ast.Name) and node.type.id == "Exception"):
+                    add_finding(
+                        node.lineno,
+                        "AST-006",
+                        "Silent Exception Swallowing (except: pass)",
+                        "MEDIUM",
+                        "Handle specific exceptions explicitly and log security-relevant failures instead of silently ignoring them."
+                    )
+
+    return findings
+
 
 def get_file_type(filename: str) -> str:
     lower = filename.lower()
@@ -244,21 +426,26 @@ def scan_file(file_path, base_dir=""):
 
     try:
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-            for line_num, line in enumerate(f, start=1):
-                for rule in RULES:
-                    if rule["types"] is not None and ftype not in rule["types"]:
-                        continue
-                    if re.search(rule["pattern"], line):
-                        findings.append({
-                            "category": "DOCKER" if ftype == "dockerfile" else "SAST",
-                            "file": rel_path,
-                            "line": line_num,
-                            "rule_id": rule["id"],
-                            "title": rule["title"],
-                            "severity": rule["severity"],
-                            "snippet": line.strip()[:95],
-                            "fix": rule["fix"]
-                        })
+            content = f.read()
+
+        for line_num, line in enumerate(content.splitlines(), start=1):
+            for rule in RULES:
+                if rule["types"] is not None and ftype not in rule["types"]:
+                    continue
+                if re.search(rule["pattern"], line):
+                    findings.append({
+                        "category": "DOCKER" if ftype == "dockerfile" else "SAST",
+                        "file": rel_path,
+                        "line": line_num,
+                        "rule_id": rule["id"],
+                        "title": rule["title"],
+                        "severity": rule["severity"],
+                        "snippet": line.strip()[:95],
+                        "fix": rule["fix"]
+                    })
+
+        if ftype == ".py":
+            findings.extend(scan_python_ast(content, rel_path))
     except OSError:
         pass
     return findings
