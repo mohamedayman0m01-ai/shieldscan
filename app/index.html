@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ShieldScan — AppSec Platform</title>
+  <title>ShieldScan — AppSec SaaS Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -57,7 +57,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Cairo', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 100vh; }
+    .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 100vh; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
       .sidebar { position: static !important; height: auto !important; border-left: none !important; border-bottom: 1px solid var(--border); }
@@ -65,13 +65,32 @@
 
     .sidebar {
       position: sticky; top: 0; height: 100vh; background: var(--sidebar);
-      border-left: 1px solid var(--border); padding: 22px 18px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 20px;
+      border-left: 1px solid var(--border); padding: 20px 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 16px; overflow-y: auto;
     }
-    .brand { display: flex; align-items: center; gap: 12px; padding: 6px 6px 18px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 4px 6px 16px; border-bottom: 1px solid var(--border); }
     .brand-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--gold)); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .brand h1 { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.1; }
     .brand small { color: var(--gold); font-size: 12px; font-weight: 700; }
+
+    .auth-card {
+      margin-top: 14px; background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .auth-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .auth-email { font-size: 12px; color: var(--text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: left; }
+    .plan-pill { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(16, 185, 129, 0.16); color: var(--accent); flex-shrink: 0; }
+    .plan-pill.pro { background: var(--gold-soft); color: var(--gold); }
+    .quota-text { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+    .quota-bar { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .quota-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    .btn-github {
+      display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+      background: #24292f; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9px; padding: 9px 12px; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .btn-github:hover { background: #1b1f23; }
+    .auth-actions { display: flex; gap: 6px; }
 
     .nav { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
     .nav-item {
@@ -83,7 +102,7 @@
     .nav-item:hover { background: var(--card-2); color: var(--text); }
     .nav-item.active { background: rgba(16, 185, 129, 0.12); color: var(--accent); border-color: rgba(16, 185, 129, 0.3); }
 
-    .sidebar-footer { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .sidebar-footer { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
     .theme-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card-2); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
     .theme-btn { border: none; background: transparent; color: var(--muted); padding: 7px 6px; border-radius: 7px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
     .theme-btn.active { background: var(--accent); color: var(--accent-text); }
@@ -103,6 +122,13 @@
     .page-header { margin-bottom: 22px; }
     .page-header h2 { margin: 0; font-size: 22px; font-weight: 800; }
     .page-header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+    .quota-alert {
+      display: none; margin-bottom: 18px; padding: 14px 16px; border-radius: 12px;
+      background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4);
+      color: var(--text); align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .quota-alert span { font-size: 13.5px; font-weight: 700; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
     @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
@@ -162,6 +188,7 @@
     .btn-ai { background: #4f46e5; color: #ffffff; padding: 7px 14px; font-size: 12.5px; margin-top: 10px; }
     .btn-ai:hover { background: #4338ca; }
     .btn-sm { padding: 6px 12px; font-size: 12px; margin-top: 0; }
+    .btn-xs { padding: 5px 8px; font-size: 11.5px; margin-top: 0; flex: 1; }
     .btn-danger { background: rgba(239, 68, 68, 0.14); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
     .btn-danger:hover { background: #ef4444; color: #ffffff; }
 
@@ -202,7 +229,6 @@
     .fix-line { font-size: 13.5px; color: var(--accent); font-weight: 600; }
     .ai-box { display: none; margin-top: 12px; background: var(--ai-bg); border: 1px solid var(--ai-border); color: var(--ai-text); border-radius: 10px; padding: 14px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.75; }
 
-    /* Manual Security Audit CTA Banner */
     .audit-cta {
       margin-top: 24px; padding: 22px; border-radius: 14px;
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(229, 184, 75, 0.14));
@@ -214,7 +240,6 @@
     .audit-cta-text p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
     .audit-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-    /* Print-Only Executive Cover & Summary */
     .print-only { display: none; }
     .print-header {
       border-bottom: 3px solid #059669; padding-bottom: 16px; margin-bottom: 18px;
@@ -239,7 +264,7 @@
 
     @media print {
       @page { margin: 14mm; size: A4; }
-      .sidebar, .page-header, #tabCode, #tabDomain, #tabHistory, .toolbar, .pdf-bar, .btn, .btn-ai, .audit-cta, .card-head .btn { display: none !important; }
+      .sidebar, .page-header, .quota-alert, #tabCode, #tabDomain, #tabHistory, .toolbar, .pdf-bar, .btn, .btn-ai, .audit-cta, .card-head .btn { display: none !important; }
       .print-only { display: block !important; }
       .layout { display: block; }
       .main { max-width: 100%; padding: 0; }
@@ -272,7 +297,36 @@
           </div>
           <div>
             <h1>ShieldScan</h1>
-            <small>AppSec Suite v0.8</small>
+            <small>AppSec SaaS v1.0</small>
+          </div>
+        </div>
+
+        <!-- User Account & Quota Card -->
+        <div id="authCard" class="auth-card" style="display:none;">
+          <div id="loggedOutBox">
+            <button class="btn-github" onclick="signInWithGitHub()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1-.02-1.96-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.06 11.06 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+              تسجيل الدخول بـ GitHub
+            </button>
+            <div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:6px;">
+              5 فحوصات مجانية يومياً + حفظ سجل الفحوصات
+            </div>
+          </div>
+
+          <div id="loggedInBox" style="display:none;">
+            <div class="auth-row">
+              <span id="userEmail" class="auth-email">user@example.com</span>
+              <span id="userPlanBadge" class="plan-pill">FREE</span>
+            </div>
+            <div class="quota-text">
+              <span>استهلاك اليوم</span>
+              <span id="quotaLabel">0 / 5</span>
+            </div>
+            <div class="quota-bar"><div id="quotaFill" class="quota-fill" style="width:0%;"></div></div>
+            <div class="auth-actions" style="margin-top:4px;">
+              <a id="upgradeProBtn" class="btn btn-gold btn-xs" href="#" target="_blank" rel="noopener">ترقية لـ Pro</a>
+              <button class="btn btn-outline btn-xs" onclick="signOutUser()">خروج</button>
+            </div>
           </div>
         </div>
 
@@ -303,7 +357,7 @@
         </div>
         <div class="status-line">
           <span class="status-dot"></span>
-          <span>المحرك جاهز • 25 قاعدة + AST + AI</span>
+          <span>25 قاعدة + AST + Supabase</span>
         </div>
       </div>
     </aside>
@@ -312,6 +366,11 @@
       <div class="page-header">
         <h2 id="pageTitle">فحص الكود والمشاريع</h2>
         <p id="pageSub">تحليل ساكن ومنطقي للكود (Regex + AST)، كشف الأسرار، وفحص ثغرات المكتبات (CVE).</p>
+      </div>
+
+      <div id="quotaAlert" class="quota-alert">
+        <span id="quotaAlertText"></span>
+        <a id="quotaUpgradeBtn" class="btn btn-gold btn-sm" href="#" target="_blank" rel="noopener">ترقية لباقة Pro الآن</a>
       </div>
 
       <section id="tabCode">
@@ -381,7 +440,7 @@
         <div class="card">
           <div class="card-head">
             <h3>سجل الفحوصات المحفوظة</h3>
-            <span class="pill">SQLite DB</span>
+            <span class="pill">Supabase Cloud DB</span>
           </div>
           <div style="overflow-x:auto;">
             <table>
@@ -402,7 +461,6 @@
       </section>
 
       <section id="results" style="display:none;" class="card">
-        <!-- Print-Only Executive Cover -->
         <div class="print-only">
           <div class="print-header">
             <div class="print-brand">
@@ -453,7 +511,6 @@
 
         <div id="findingsList"></div>
 
-        <!-- High-Converting Manual Audit CTA Banner -->
         <div id="auditCtaBanner" class="audit-cta">
           <div class="audit-cta-text">
             <h4 id="ctaTitle">محتاج مراجعة أمنية يدوية شاملة وإصلاح الثغرات لمشروعك؟</h4>
@@ -465,13 +522,14 @@
         </div>
 
         <div class="print-only print-footer">
-          <span>تم إنشاء هذا التقرير بواسطة منصة ShieldScan AppSec Suite</span>
+          <span>تم إنشاء هذا التقرير بواسطة منصة ShieldScan AppSec SaaS</span>
           <span>للمراجعة الأمنية اليدوية وإصلاح الثغرات — تواصل معنا عبر الموقع</span>
         </div>
       </section>
     </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
@@ -482,11 +540,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/dockerfile/dockerfile.min.js"></script>
 
   <script>
-    // =========================================================================
-    // رقم الواتساب بالصيغة الدولية لاستقبال طلبات الفحص اليدوي:
-    // =========================================================================
     const AUDIT_WHATSAPP_NUMBER = "201020425448";
-
     const isLocalEnv = ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const MAX_ZIP_MB = isLocalEnv ? 500 : 4;
 
@@ -505,8 +559,137 @@
       "السلام عليكم، تواصلت معاك من موقع ShieldScan ومحتاج أطلب فحص أمني يدوي شامل لمشروعي."
     );
 
+    let sbClient = null;
+    let authEnabled = false;
+    let currentSession = null;
+    let currentUserEmail = "";
     let lastReport = null;
     let currentFilter = "ALL";
+
+    function updateQuotaUI(plan, used, limit) {
+      const badge = document.getElementById("userPlanBadge");
+      const label = document.getElementById("quotaLabel");
+      const fill = document.getElementById("quotaFill");
+      const isPro = (plan || "free").toLowerCase() === "pro";
+
+      badge.textContent = isPro ? "PRO" : "FREE";
+      badge.classList.toggle("pro", isPro);
+      document.getElementById("upgradeProBtn").style.display = isPro ? "none" : "inline-flex";
+
+      if (isPro || !limit) {
+        label.textContent = "غير محدود • Pro";
+        fill.style.width = "100%";
+        fill.style.background = "var(--gold)";
+      } else {
+        label.textContent = `${used} / ${limit}`;
+        const pct = Math.min(100, Math.round((used / limit) * 100));
+        fill.style.width = pct + "%";
+        fill.style.background = used >= limit ? "#ef4444" : "var(--accent)";
+      }
+
+      const upgradeMsg = `السلام عليكم، أريد الترقية إلى باقة ShieldScan Pro لحسابي (${currentUserEmail || "حساب GitHub"}).`;
+      document.getElementById("upgradeProBtn").href = buildWhatsAppUrl(upgradeMsg);
+      document.getElementById("quotaUpgradeBtn").href = buildWhatsAppUrl(upgradeMsg);
+    }
+
+    function showQuotaAlert(msg) {
+      const box = document.getElementById("quotaAlert");
+      document.getElementById("quotaAlertText").textContent = msg;
+      box.style.display = "flex";
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    async function refreshProfile() {
+      if (!authEnabled || !currentSession) return;
+      try {
+        const res = await authFetch("/api/me");
+        if (res.ok) {
+          const me = await res.json();
+          currentUserEmail = me.email || currentUserEmail;
+          document.getElementById("userEmail").textContent = currentUserEmail;
+          updateQuotaUI(me.plan, me.daily_scans_used, me.daily_limit);
+        }
+      } catch {}
+    }
+
+    function renderAuthState(session) {
+      currentSession = session;
+      const loggedOutBox = document.getElementById("loggedOutBox");
+      const loggedInBox = document.getElementById("loggedInBox");
+
+      if (session && session.user) {
+        loggedOutBox.style.display = "none";
+        loggedInBox.style.display = "block";
+        currentUserEmail = session.user.email || session.user.user_metadata?.user_name || "GitHub User";
+        document.getElementById("userEmail").textContent = currentUserEmail;
+        refreshProfile();
+      } else {
+        loggedOutBox.style.display = "block";
+        loggedInBox.style.display = "none";
+      }
+    }
+
+    async function initAuth() {
+      try {
+        const res = await fetch("/api/auth-config");
+        const cfg = await res.json();
+        authEnabled = Boolean(cfg.auth_enabled && cfg.supabase_url && cfg.supabase_anon_key);
+        if (!authEnabled || !window.supabase) return;
+
+        document.getElementById("authCard").style.display = "flex";
+        sbClient = window.supabase.createClient(cfg.supabase_url, cfg.supabase_anon_key);
+        const { data } = await sbClient.auth.getSession();
+        renderAuthState(data.session);
+
+        sbClient.auth.onAuthStateChange((_event, session) => {
+          renderAuthState(session);
+        });
+      } catch {}
+    }
+
+    async function signInWithGitHub() {
+      if (!sbClient) return;
+      await sbClient.auth.signInWithOAuth({
+        provider: "github",
+        options: { redirectTo: window.location.origin }
+      });
+    }
+
+    async function signOutUser() {
+      if (!sbClient) return;
+      await sbClient.auth.signOut();
+      renderAuthState(null);
+      document.getElementById("results").style.display = "none";
+    }
+
+    async function authFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      if (currentSession && currentSession.access_token) {
+        headers.set("Authorization", `Bearer ${currentSession.access_token}`);
+      }
+      return fetch(url, { ...options, headers });
+    }
+
+    async function handleApiError(res, fallbackMsg) {
+      let msg = fallbackMsg;
+      try {
+        const err = await res.json();
+        if (err.detail) msg = err.detail;
+      } catch {}
+      if (res.status === 401) {
+        if (confirm(msg + "\n\nهل تريد تسجيل الدخول بحساب GitHub الآن؟")) {
+          signInWithGitHub();
+        }
+        return;
+      }
+      if (res.status === 429) {
+        showQuotaAlert(msg);
+        return;
+      }
+      alert(msg);
+    }
+
+    initAuth();
 
     const LANG_CONFIG = {
       python: {
@@ -600,7 +783,7 @@
       const titles = {
         code: ["فحص الكود والمشاريع", "تحليل ساكن ومنطقي للكود (Regex + AST)، كشف الأسرار، وفحص ثغرات المكتبات (CVE)."],
         domain: ["فحص أمان الدومين", "مراجعة سلبية لشهادة الـ TLS والـ Security Headers للمواقع المملوكة لك."],
-        history: ["سجل الفحوصات", "استعراض التقارير السابقة المحفوظة في قاعدة بيانات SQLite."]
+        history: ["سجل الفحوصات", "استعراض تقاريرك السابقة المحفوظة بشكل دائم في سحابة Supabase."]
       };
       document.getElementById("pageTitle").textContent = titles[tab][0];
       document.getElementById("pageSub").textContent = titles[tab][1];
@@ -672,6 +855,11 @@
     }
 
     function renderReport(data) {
+      document.getElementById("quotaAlert").style.display = "none";
+      if (data.quota) {
+        updateQuotaUI(data.quota.plan, data.quota.daily_scans_used, data.quota.daily_limit);
+      }
+
       lastReport = data;
       currentFilter = "ALL";
       document.querySelectorAll(".filter-pill").forEach((b, i) => b.classList.toggle("active", i === 0));
@@ -770,7 +958,7 @@
           aiBtn.disabled = true;
           aiBtn.textContent = "جاري التحليل وتوليد الحل...";
           try {
-            const res = await fetch("/api/ai-fix", {
+            const res = await authFetch("/api/ai-fix", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -802,20 +990,18 @@
     }
 
     async function loadHistory() {
-      const res = await fetch("/api/history");
-      const data = await res.json();
       const tbody = document.getElementById("historyBody");
+      if (authEnabled && !currentSession) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted); text-align:center;">سجّل الدخول بحساب GitHub لعرض سجل فحوصاتك المحفوظة.</td></tr>';
+        return;
+      }
+      const res = await authFetch("/api/history");
+      if (!res.ok) return handleApiError(res, "تعذر تحميل سجل الفحوصات.");
+      const data = await res.json();
       tbody.innerHTML = "";
       const scans = data.scans || [];
       if (scans.length === 0) {
-        const tr = document.createElement("tr");
-        const td = document.createElement("td");
-        td.colSpan = 6;
-        td.style.color = "var(--muted)";
-        td.style.textAlign = "center";
-        td.textContent = "لا توجد فحوصات محفوظة بعد.";
-        tr.appendChild(td);
-        tbody.appendChild(tr);
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted); text-align:center;">لا توجد فحوصات محفوظة بعد.</td></tr>';
         return;
       }
 
@@ -851,7 +1037,7 @@
         viewBtn.style.marginLeft = "6px";
         viewBtn.textContent = "عرض";
         viewBtn.onclick = async () => {
-          const r = await fetch(`/api/history/${s.id}`);
+          const r = await authFetch(`/api/history/${s.id}`);
           if (r.ok) renderReport(await r.json());
         };
 
@@ -859,7 +1045,7 @@
         delBtn.className = "btn btn-sm btn-danger";
         delBtn.textContent = "حذف";
         delBtn.onclick = async () => {
-          const r = await fetch(`/api/history/${s.id}`, { method: "DELETE" });
+          const r = await authFetch(`/api/history/${s.id}`, { method: "DELETE" });
           if (r.ok) loadHistory();
         };
 
@@ -878,12 +1064,12 @@
 
     async function scanFolder() {
       const path = document.getElementById("folderPath").value.trim();
-      const res = await fetch("/api/scan-folder", {
+      const res = await authFetch("/api/scan-folder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path })
       });
-      if (!res.ok) return alert("الفولدر غير موجود.");
+      if (!res.ok) return handleApiError(res, "الفولدر غير موجود.");
       renderReport(await res.json());
     }
 
@@ -896,26 +1082,20 @@
       }
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/scan-zip", { method: "POST", body: form });
-      if (!res.ok) {
-        let msg = "تعذر فحص الملف.";
-        try {
-          const err = await res.json();
-          if (err.detail) msg = err.detail;
-        } catch {}
-        return alert(msg);
-      }
+      const res = await authFetch("/api/scan-zip", { method: "POST", body: form });
+      if (!res.ok) return handleApiError(res, "تعذر فحص الملف.");
       renderReport(await res.json());
     }
 
     async function scanCode() {
       const lang = document.getElementById("langSelect").value;
       const code = editor.getValue();
-      const res = await fetch("/api/scan-code", {
+      const res = await authFetch("/api/scan-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filename: LANG_CONFIG[lang].filename, code })
       });
+      if (!res.ok) return handleApiError(res, "تعذر تحليل الكود.");
       const data = await res.json();
       highlightFindingsInEditor(data.findings || []);
       renderReport(data);
@@ -928,14 +1108,13 @@
       btn.disabled = true;
       btn.textContent = "جاري الفحص...";
       try {
-        const res = await fetch("/api/scan-domain", {
+        const res = await authFetch("/api/scan-domain", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url })
         });
-        const data = await res.json();
-        if (!res.ok) return alert("خطأ: " + (data.detail || "تعذر فحص الدومين."));
-        renderReport(data);
+        if (!res.ok) return handleApiError(res, "تعذر فحص الدومين.");
+        renderReport(await res.json());
       } finally {
         btn.disabled = false;
         btn.textContent = "فحص الدومين";
