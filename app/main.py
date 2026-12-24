@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import zipfile
 import tempfile
@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from app.scanner import RULES, scan_directory, calculate_score, get_file_type
+from app.scanner import RULES, scan_directory, calculate_score, get_file_type, scan_python_ast
 from app.domain_scanner import scan_domain
 from app.database import init_db, save_scan, list_scans, get_scan, delete_scan
 
@@ -38,11 +38,12 @@ class FixRequest(BaseModel):
 
 def redact_secrets(text: str) -> str:
     text = re.sub(
-        r'(?i)((?:api_key|secret_key|password|token|private_key)\s*[:=]\s*["\'])[^"\']+(["\'])',
+        r'(?i)((?:api_key|secret_key|master_key|admin_key|jwt_secret|password|passwd|token|private_key)\s*[:=]\s*["\'])[^"\']+(["\'])',
         r'\1[REDACTED_SECRET]\2',
         text
     )
     text = re.sub(r'\bAKIA[0-9A-Z]{16}\b', '[REDACTED_AWS_KEY]', text)
+    text = re.sub(r'\b(ghp_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{16,})\b', '[REDACTED_TOKEN]', text)
     return text
 
 
@@ -70,6 +71,10 @@ def api_scan_code(req: CodeRequest):
                     "snippet": line.strip()[:95],
                     "fix": rule["fix"]
                 })
+
+    if ftype == ".py":
+        findings.extend(scan_python_ast(req.code, req.filename))
+
     report = {
         "target": req.filename,
         "security_score": calculate_score(findings),
@@ -204,5 +209,3 @@ async def api_ai_fix(req: FixRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to contact AI service: {str(e)}")
-
-
